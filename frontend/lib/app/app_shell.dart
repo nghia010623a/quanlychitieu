@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_tokens.dart';
 import '../core/theme/app_typography.dart';
+import '../core/widgets/app_button.dart';
+import '../core/widgets/app_card.dart';
+import '../core/widgets/app_page_bar.dart';
 import '../core/widgets/app_state_view.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/budgets/budgets.dart';
+import '../features/transactions/transactions.dart';
+import '../features/wallets/wallets.dart';
 import 'di/app_dependencies.dart';
+import 'router/app_routes.dart';
 
 /// Main BottomNavigationBar shell matching `project structure.md`:
 /// Tổng quan, Giao dịch, Ngân sách, Nhóm, Cá nhân.
@@ -25,6 +32,8 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   late int _currentIndex;
+  final ValueNotifier<int> _dashboardRefresh = ValueNotifier<int>(0);
+  final ValueNotifier<int> _transactionRefresh = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -33,17 +42,37 @@ class _AppShellState extends State<AppShell> {
   }
 
   @override
+  void dispose() {
+    _dashboardRefresh.dispose();
+    _transactionRefresh.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final currentUser = widget.dependencies.authSession.currentUser;
+    final greetingName = (currentUser != null &&
+            currentUser.fullName.trim().isNotEmpty)
+        ? currentUser.fullName
+        : currentUser?.nickname;
+
     final pages = <Widget>[
-      const _ModulePlaceholderPage(
-        title: 'Tổng quan',
-        subtitle: 'Màn hình Dashboard & Ví sẽ được tích hợp tại đây.',
-        icon: Icons.dashboard_outlined,
+      DashboardPage(
+        repository: widget.dependencies.walletRepository,
+        transactionRepository: widget.dependencies.transactionRepository,
+        categoryRepository: widget.dependencies.categoryRepository,
+        userGreetingName: greetingName,
+        refreshListenable: _dashboardRefresh,
+        onTransactionsChanged: () => _transactionRefresh.value++,
+        onOpenTab: (index) => setState(() => _currentIndex = index),
       ),
-      const _ModulePlaceholderPage(
-        title: 'Giao dịch',
-        subtitle: 'Lịch sử giao dịch và danh mục sẽ được tích hợp tại đây.',
-        icon: Icons.receipt_long_outlined,
+      TransactionListPage(
+        repository: widget.dependencies.transactionRepository,
+        categoryRepository: widget.dependencies.categoryRepository,
+        walletRepository: widget.dependencies.walletRepository,
+        showBackButton: false,
+        refreshListenable: _transactionRefresh,
+        onTransactionsChanged: () => _dashboardRefresh.value++,
       ),
       BudgetListPage(
         repository: widget.dependencies.budgetRepository,
@@ -54,7 +83,9 @@ class _AppShellState extends State<AppShell> {
         subtitle: 'Quỹ nhóm và bạn bè sẽ được tích hợp tại đây.',
         icon: Icons.group_outlined,
       ),
-      const loginWidget(),
+      widget.dependencies.authSession.isAuthenticated
+          ? _AuthenticatedAccountView(dependencies: widget.dependencies)
+          : loginWidget(authRepo: widget.dependencies.authRepo),
     ];
 
     return Scaffold(
@@ -123,6 +154,64 @@ class _ModulePlaceholderPage extends StatelessWidget {
         title: title,
         subtitle: subtitle,
         icon: icon,
+      ),
+    );
+  }
+}
+
+class _AuthenticatedAccountView extends StatelessWidget {
+  const _AuthenticatedAccountView({required this.dependencies});
+
+  final AppDependencies dependencies;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = dependencies.authSession.currentUser;
+    return AppPageScaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(AppSpacing.page),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const AppPageBar(title: 'Cá nhân', showBack: false),
+            const SizedBox(height: AppSpacing.lg),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    user?.fullName.isNotEmpty == true
+                        ? user!.fullName
+                        : (user?.nickname ?? 'Người dùng Keepoo'),
+                    style: AppTypography.title,
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    '@${user?.nickname ?? ''}',
+                    style: AppTypography.caption,
+                  ),
+                  if (user?.email != null && user!.email!.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(user.email!, style: AppTypography.body),
+                  ],
+                ],
+              ),
+            ),
+            const Spacer(),
+            AppButton(
+              label: 'Đăng xuất',
+              variant: AppButtonVariant.danger,
+              onPressed: () async {
+                await dependencies.authRepo.logout();
+                if (!context.mounted) return;
+                Navigator.of(context).pushNamedAndRemoveUntil(
+                  AppRoutes.login,
+                  (route) => false,
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -10,12 +10,16 @@ class AppCategoryIcon extends StatelessWidget {
     required this.icon,
     this.tone = AppCategoryTone.neutral,
     this.size = 40,
+    this.iconSize,
+    this.borderRadius,
     super.key,
   });
 
   final IconData icon;
   final AppCategoryTone tone;
   final double size;
+  final double? iconSize;
+  final BorderRadius? borderRadius;
 
   Color get _background => switch (tone) {
         AppCategoryTone.food => AppColors.foodSurface,
@@ -38,9 +42,9 @@ class AppCategoryIcon extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: _background,
-        borderRadius: AppRadii.iconBorder,
+        borderRadius: borderRadius ?? AppRadii.iconBorder,
       ),
-      child: Icon(icon, size: size / 2, color: _foreground),
+      child: Icon(icon, size: iconSize ?? size / 2, color: _foreground),
     );
   }
 }

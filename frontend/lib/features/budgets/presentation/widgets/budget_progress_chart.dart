@@ -7,6 +7,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/app_date_time.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../domain/entities/budget.dart';
 
 /// Chart card for UI-08.6 supporting both `Tích lũy` (cumulative) and `Theo ngày` (daily).
@@ -25,15 +26,10 @@ class BudgetProgressChartCard extends StatelessWidget {
     final series = budget.buildDailySeries();
     final periodLabel = budget.periodSummaryLabel;
 
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: AppRadii.cardBorder,
-        boxShadow: AppShadows.card,
-      ),
-      child: Column(
+      child: AppCard(
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
@@ -60,6 +56,7 @@ class BudgetProgressChartCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           _buildLegend(),
         ],
+      ),
       ),
     );
   }

@@ -5,7 +5,9 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/app_date_time.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_category_icon.dart';
 import '../../domain/entities/budget.dart';
 
 /// Result returned from [showPeriodPickerSheet] (UI-08.3).
@@ -88,9 +90,15 @@ Future<PeriodPickerResult?> showPeriodPickerSheet(
             }
           }
 
-          return _KeepooBottomSheetFrame(
+          return AppBottomSheetFrame(
             title: 'Chọn kỳ ngân sách',
             subtitle: 'Hạn mức sẽ được tính lại theo từng kỳ.',
+            showDragHandle: true,
+            showShadow: true,
+            topRadius: 28,
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+            titleStyle: AppTypography.title.copyWith(fontSize: 18),
+            titleSpacing: AppSpacing.lg,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -201,10 +209,16 @@ Future<List<String>?> showWalletPickerSheet(
           final confirmLabel =
               count == 0 ? 'Chọn ít nhất 1 ví' : 'Xác nhận ($count ví)';
 
-          return _KeepooBottomSheetFrame(
+          return AppBottomSheetFrame(
             title: 'Ví áp dụng',
             subtitle:
                 'Chỉ giao dịch từ các ví đã chọn mới được tính vào ngân sách.',
+            showDragHandle: true,
+            showShadow: true,
+            topRadius: 28,
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+            titleStyle: AppTypography.title.copyWith(fontSize: 18),
+            titleSpacing: AppSpacing.lg,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -247,69 +261,6 @@ Future<List<String>?> showWalletPickerSheet(
       );
     },
   );
-}
-
-class _KeepooBottomSheetFrame extends StatelessWidget {
-  const _KeepooBottomSheetFrame({
-    required this.title,
-    required this.subtitle,
-    required this.child,
-  });
-
-  final String title;
-  final String subtitle;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1F172D4D),
-            blurRadius: 12,
-            offset: Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.disabledSurface,
-                    borderRadius: AppRadii.pillBorder,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                title,
-                style: AppTypography.title.copyWith(fontSize: 18),
-              ),
-              const SizedBox(height: AppSpacing.xxs),
-              Text(
-                subtitle,
-                style: AppTypography.caption,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              child,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _RadioPeriodTile extends StatelessWidget {
@@ -419,19 +370,10 @@ class _WalletCheckboxTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primarySurface,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.account_balance_wallet_outlined,
-                  size: 18,
-                  color: Color(0xFF3699ED),
-                ),
+              AppCategoryIcon(
+                icon: Icons.account_balance_wallet_outlined,
+                size: 36,
+                borderRadius: BorderRadius.circular(10),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(

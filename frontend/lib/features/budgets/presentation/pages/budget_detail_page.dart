@@ -5,6 +5,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/app_date_time.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_category_icon.dart';
@@ -121,51 +122,29 @@ class _BudgetDetailPageState extends State<BudgetDetailPage> {
   }
 
   void _showAllTransactions(BudgetEntity budget) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Giao dịch · ${budget.category.name}',
-                  style: AppTypography.title,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                if (budget.transactions.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    child: Text(
-                      'Chưa có giao dịch nào trong kỳ này.',
-                      style: AppTypography.caption,
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: budget.transactions.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (_, index) {
-                        return _TransactionRow(
-                          item: budget.transactions[index],
-                        );
-                      },
-                    ),
-                  ),
-              ],
+    showAppBottomSheet<void>(
+      context,
+      title: 'Giao dịch · ${budget.category.name}',
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      flexibleChild: budget.transactions.isNotEmpty,
+      child: budget.transactions.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Text(
+                'Chưa có giao dịch nào trong kỳ này.',
+                style: AppTypography.caption,
+              ),
+            )
+          : ListView.separated(
+              shrinkWrap: true,
+              itemCount: budget.transactions.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (_, index) {
+                return _TransactionRow(
+                  item: budget.transactions[index],
+                );
+              },
             ),
-          ),
-        );
-      },
     );
   }
 
@@ -512,15 +491,10 @@ class _SettingRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.primarySurface,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              alignment: Alignment.center,
-              child: Icon(icon, size: 18, color: const Color(0xFF3699ED)),
+            AppCategoryIcon(
+              icon: icon,
+              size: 36,
+              borderRadius: BorderRadius.circular(10),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
