@@ -137,7 +137,10 @@ class _BudgetDetailPageState extends State<BudgetDetailPage> {
 
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => BudgetProgressPage(budget: budget),
+        builder: (_) => BudgetProgressPage(
+          budget: budget,
+          repository: widget.repository,
+        ),
       ),
     );
   }

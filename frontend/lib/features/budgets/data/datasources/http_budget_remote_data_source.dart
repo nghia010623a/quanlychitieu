@@ -91,6 +91,66 @@ class HttpBudgetRemoteDataSource implements BudgetRemoteDataSource {
   }
 
   @override
+  Future<BudgetProgressData?> fetchBudgetProgress(String budgetId) async {
+    try {
+      final decoded = await apiClient.get('/budgets/$budgetId/progress');
+      if (decoded is! Map<String, dynamic>) {
+        return null;
+      }
+
+      final dailySeries = (decoded['dailySeries'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (pt) => BudgetDailyPoint(
+              date: DateTime.parse(pt['date'] as String),
+              dailyAmount: (pt['dailyAmount'] as num? ?? 0).toDouble(),
+              cumulativeAmount:
+                  (pt['cumulativeAmount'] as num? ?? 0).toDouble(),
+            ),
+          )
+          .toList();
+
+      final milestones = (decoded['milestones'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (m) => BudgetMilestone(
+              percent: (m['percent'] as num? ?? 0).round(),
+              targetAmount: (m['targetAmount'] as num? ?? 0).toDouble(),
+              achievedDate: m['achievedDate'] is String
+                  ? DateTime.parse(m['achievedDate'] as String)
+                  : null,
+              projectedDate: m['projectedDate'] is String
+                  ? DateTime.parse(m['projectedDate'] as String)
+                  : null,
+            ),
+          )
+          .toList();
+
+      return BudgetProgressData(
+        dailySeries: dailySeries,
+        milestones: milestones,
+        spentAmount: (decoded['spentAmount'] as num? ?? 0).toDouble(),
+        limitAmount: (decoded['limitAmount'] as num? ?? 0).toDouble(),
+        remainingAmount: (decoded['remainingAmount'] as num? ?? 0).toDouble(),
+        overLimitAmount: (decoded['overLimitAmount'] as num? ?? 0).toDouble(),
+        dailyAverage: (decoded['dailyAverage'] as num? ?? 0).toDouble(),
+        dailySuggested: (decoded['dailySuggested'] as num? ?? 0).toDouble(),
+        totalDays: (decoded['totalDays'] as num? ?? 1).round(),
+        elapsedDays: (decoded['elapsedDays'] as num? ?? 1).round(),
+        remainingDays: (decoded['remainingDays'] as num? ?? 0).round(),
+        projectedExhaustionDate: decoded['projectedExhaustionDate'] is String
+            ? DateTime.parse(decoded['projectedExhaustionDate'] as String)
+            : null,
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  @override
   Future<BudgetModel> createBudget({
     required BudgetCategory category,
     required double limitAmount,

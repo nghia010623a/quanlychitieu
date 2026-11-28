@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -20,6 +21,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -31,6 +33,8 @@ import quanlychitieu.dto.BudgetProgressResponse;
 import quanlychitieu.dto.BudgetRequest;
 import quanlychitieu.dto.BudgetResponse;
 import quanlychitieu.entity.Budget;
+import quanlychitieu.entity.BudgetWallet;
+import quanlychitieu.entity.BudgetWalletId;
 import quanlychitieu.entity.Category;
 import quanlychitieu.entity.Transaction;
 import quanlychitieu.entity.User;
@@ -43,6 +47,7 @@ import quanlychitieu.enums.TransactionType;
 import quanlychitieu.enums.WalletStatus;
 import quanlychitieu.enums.WalletType;
 import quanlychitieu.repository.BudgetRepository;
+import quanlychitieu.repository.BudgetWalletRepository;
 import quanlychitieu.repository.CategoryRepository;
 import quanlychitieu.repository.TransactionRepository;
 import quanlychitieu.repository.WalletRepository;
@@ -52,6 +57,9 @@ class BudgetServiceTest {
 
     @Mock
     private BudgetRepository budgetRepository;
+
+    @Mock
+    private BudgetWalletRepository budgetWalletRepository;
 
     @Mock
     private CategoryRepository categoryRepository;
@@ -88,6 +96,12 @@ class BudgetServiceTest {
                 .build();
     }
 
+    private BudgetWallet bw(Long budgetId, Long walletId) {
+        return BudgetWallet.builder()
+                .id(new BudgetWalletId(String.valueOf(budgetId), String.valueOf(walletId)))
+                .build();
+    }
+
     @Test
     void getPeriodFiltersIncludesDefaultWindowAndBudgetMonths() {
         User u = user();
@@ -115,13 +129,13 @@ class BudgetServiceTest {
     }
 
     @Test
-    void getBudgetsFiltersByPeriodAndWalletAndSupportsAllKeyword() {
+    void getBudgetsFiltersBySecondaryWalletInBudgetWalletsAndSupportsAllKeyword() {
         User u = user();
         Wallet wCash = wallet(2L, "Ví tiền mặt");
         Wallet wBank = wallet(3L, "Ví Vietcombank");
         Category food = expenseCategory(5L, "Ăn uống");
 
-        Budget bNov = Budget.builder()
+        Budget bNovMulti = Budget.builder()
                 .budgetId(10L)
                 .wallet(wCash)
                 .category(food)
@@ -134,7 +148,7 @@ class BudgetServiceTest {
                 .status(BudgetStatus.ACTIVE)
                 .createdBy(u)
                 .build();
-        Budget bOctBank = Budget.builder()
+        Budget bOctLegacy = Budget.builder()
                 .budgetId(11L)
                 .wallet(wBank)
                 .category(food)
@@ -148,29 +162,35 @@ class BudgetServiceTest {
                 .createdBy(u)
                 .build();
 
-        when(budgetRepository.findActiveByUserId(1L, BudgetStatus.ACTIVE)).thenReturn(List.of(bNov, bOctBank));
-        when(transactionRepository.sumBudgetSpent(any(), any(), any(), any(), any(), any(), any()))
+        when(budgetRepository.findActiveByUserId(1L, BudgetStatus.ACTIVE)).thenReturn(List.of(bNovMulti, bOctLegacy));
+        // Budget 10 applies to wallets 2 and 3; budget 11 has no rows in budget_wallets (legacy fallback to wallet 3).
+        when(budgetWalletRepository.findByIdBudgetIdIn(List.of("10", "11")))
+                .thenReturn(List.of(bw(10L, 2L), bw(10L, 3L)));
+        when(transactionRepository.sumBudgetSpentByWalletIds(any(), anyCollection(), any(), any(), any(), any(), any()))
                 .thenReturn(new BigDecimal("1800000.00"));
-        when(transactionRepository.findBudgetTransactions(any(), any(), any(), any(), any(), any(), any()))
+        when(transactionRepository.findBudgetTransactionsByWalletIds(any(), anyCollection(), any(), any(), any(), any(), any()))
                 .thenReturn(List.of(Transaction.builder()
                         .transactionId(101L)
-                        .sourceWallet(wCash)
+                        .sourceWallet(wBank)
                         .amount(new BigDecimal("85000.00"))
-                        .description("Bún chả")
+                        .description("Cà phê Highlands")
                         .transactionTime(LocalDateTime.of(2026, 11, 15, 12, 0))
                         .build()));
 
-        List<BudgetResponse> novCash = budgetService.getBudgets(1L, "2026-11", null, null, 2L, null);
-        assertEquals(1, novCash.size());
-        assertEquals(10L, novCash.get(0).getBudgetId());
-        assertEquals(new BigDecimal("-85000.00"), novCash.get(0).getTransactions().get(0).getAmount());
+        // Filtering November budgets by secondary wallet 3 must match budget 10!
+        List<BudgetResponse> novBank = budgetService.getBudgets(1L, "2026-11", null, null, 3L, null);
+        assertEquals(1, novBank.size());
+        assertEquals(10L, novBank.get(0).getBudgetId());
+        assertEquals(List.of(2L, 3L), novBank.get(0).getWalletIds());
+        assertEquals(new BigDecimal("-85000.00"), novBank.get(0).getTransactions().get(0).getAmount());
 
         List<BudgetResponse> all = budgetService.getBudgets(1L, "ALL", null, null, null, null);
         assertEquals(2, all.size());
+        assertEquals(List.of(3L), all.get(1).getWalletIds());
     }
 
     @Test
-    void createBudgetValidatesInputsAndSaves() {
+    void createBudgetValidatesInputsSavesBudgetAndSyncsAllWallets() {
         User u = user();
         Wallet w1 = wallet(2L, "Ví tiền mặt");
         Wallet w2 = wallet(3L, "Ví Vietcombank");
@@ -184,10 +204,11 @@ class BudgetServiceTest {
             b.setBudgetId(10L);
             return b;
         });
-        when(transactionRepository.sumBudgetSpent(eq(1L), eq(2L), eq(5L),
+        when(budgetWalletRepository.findByIdBudgetId("10")).thenReturn(List.of());
+        when(transactionRepository.sumBudgetSpentByWalletIds(eq(1L), eq(List.of(2L, 3L)), eq(5L),
                 eq(TransactionType.EXPENSE), eq(TransactionStatus.SUCCESS), any(), any()))
                 .thenReturn(BigDecimal.ZERO);
-        when(transactionRepository.findBudgetTransactions(eq(1L), eq(2L), eq(5L),
+        when(transactionRepository.findBudgetTransactionsByWalletIds(eq(1L), eq(List.of(2L, 3L)), eq(5L),
                 eq(TransactionType.EXPENSE), eq(TransactionStatus.SUCCESS), any(), any()))
                 .thenReturn(List.of());
 
@@ -203,8 +224,17 @@ class BudgetServiceTest {
         BudgetResponse res = budgetService.createBudget(u, req);
         assertEquals(10L, res.getBudgetId());
         assertEquals("Ăn uống", res.getBudgetName());
+        assertEquals(2L, res.getWalletId());
+        assertEquals(List.of(2L, 3L), res.getWalletIds());
         assertEquals(LocalDate.of(2026, 11, 30), res.getEndDate());
         assertEquals(new BigDecimal("3000000.00"), res.getAmount());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<BudgetWallet>> captor = ArgumentCaptor.forClass(List.class);
+        verify(budgetWalletRepository).saveAll(captor.capture());
+        assertEquals(2, captor.getValue().size());
+        assertEquals("2", captor.getValue().get(0).getId().getWalletId());
+        assertEquals("3", captor.getValue().get(1).getId().getWalletId());
     }
 
     @Test
@@ -247,13 +277,14 @@ class BudgetServiceTest {
     }
 
     @Test
-    void getBudgetProgressCalculatesSeriesMilestonesAndOverLimit() {
+    void getBudgetProgressAggregatesAcrossMultipleWalletsAndComputesMilestones() {
         User u = user();
-        Wallet w = wallet(2L, "Ví tiền mặt");
+        Wallet wCash = wallet(2L, "Ví tiền mặt");
+        Wallet wBank = wallet(3L, "Ví Vietcombank");
         Category food = expenseCategory(5L, "Ăn uống");
         Budget budget = Budget.builder()
                 .budgetId(10L)
-                .wallet(w)
+                .wallet(wCash)
                 .category(food)
                 .budgetName("Ăn uống")
                 .amount(new BigDecimal("1000000.00"))
@@ -267,25 +298,27 @@ class BudgetServiceTest {
 
         Transaction tx1 = Transaction.builder()
                 .transactionId(1L)
-                .sourceWallet(w)
+                .sourceWallet(wCash)
                 .category(food)
                 .amount(new BigDecimal("550000.00"))
                 .transactionTime(LocalDateTime.of(2026, 11, 5, 12, 0))
                 .build();
         Transaction tx2 = Transaction.builder()
                 .transactionId(2L)
-                .sourceWallet(w)
+                .sourceWallet(wBank)
                 .category(food)
                 .amount(new BigDecimal("300000.00"))
                 .transactionTime(LocalDateTime.of(2026, 11, 12, 18, 0))
                 .build();
 
         when(budgetRepository.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(budget));
-        when(transactionRepository.findBudgetTransactions(eq(1L), eq(2L), eq(5L),
+        when(budgetWalletRepository.findByIdBudgetId("10")).thenReturn(List.of(bw(10L, 2L), bw(10L, 3L)));
+        when(transactionRepository.findBudgetTransactionsByWalletIds(eq(1L), eq(List.of(2L, 3L)), eq(5L),
                 eq(TransactionType.EXPENSE), eq(TransactionStatus.SUCCESS), any(), any()))
                 .thenReturn(List.of(tx1, tx2));
 
         BudgetProgressResponse nearLimit = budgetService.getBudgetProgress(1L, 10L, LocalDate.of(2026, 11, 15));
+        assertEquals(List.of(2L, 3L), nearLimit.getWalletIds());
         assertEquals(new BigDecimal("850000.00"), nearLimit.getSpentAmount());
         assertEquals(new BigDecimal("150000.00"), nearLimit.getRemainingAmount());
         assertEquals(85, nearLimit.getProgressPercent());
@@ -299,12 +332,12 @@ class BudgetServiceTest {
 
         Transaction tx3 = Transaction.builder()
                 .transactionId(3L)
-                .sourceWallet(w)
+                .sourceWallet(wBank)
                 .category(food)
                 .amount(new BigDecimal("350000.00"))
                 .transactionTime(LocalDateTime.of(2026, 11, 14, 19, 0))
                 .build();
-        when(transactionRepository.findBudgetTransactions(eq(1L), eq(2L), eq(5L),
+        when(transactionRepository.findBudgetTransactionsByWalletIds(eq(1L), eq(List.of(2L, 3L)), eq(5L),
                 eq(TransactionType.EXPENSE), eq(TransactionStatus.SUCCESS), any(), any()))
                 .thenReturn(List.of(tx1, tx2, tx3));
 
@@ -316,12 +349,14 @@ class BudgetServiceTest {
     }
 
     @Test
-    void updateAndDeleteBudgetRespectLifecycleStatus() {
+    void updateSyncsMultiWalletDiffAndDeleteRespectsLifecycleStatus() {
         User u = user();
-        Wallet w = wallet(2L, "Ví tiền mặt");
+        Wallet w2 = wallet(2L, "Ví tiền mặt");
+        Wallet w3 = wallet(3L, "Ví tiết kiệm");
+        Wallet w4 = wallet(4L, "Ví Vietcombank");
         Budget budget = Budget.builder()
                 .budgetId(10L)
-                .wallet(w)
+                .wallet(w2)
                 .budgetName("Ăn uống")
                 .amount(new BigDecimal("1000000.00"))
                 .period(BudgetPeriod.MONTH)
@@ -333,18 +368,37 @@ class BudgetServiceTest {
                 .build();
 
         when(budgetRepository.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(budget));
+        when(walletRepository.findAccessibleWalletById(3L, 1L, WalletStatus.ACTIVE)).thenReturn(Optional.of(w3));
+        when(walletRepository.findAccessibleWalletById(4L, 1L, WalletStatus.ACTIVE)).thenReturn(Optional.of(w4));
+        when(budgetWalletRepository.findByIdBudgetId("10")).thenReturn(List.of(bw(10L, 2L), bw(10L, 3L)));
         when(budgetRepository.save(any(Budget.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(transactionRepository.sumBudgetSpent(any(), any(), any(), any(), any(), any(), any()))
+        when(transactionRepository.sumBudgetSpentByWalletIds(any(), anyCollection(), any(), any(), any(), any(), any()))
                 .thenReturn(BigDecimal.ZERO);
-        when(transactionRepository.findBudgetTransactions(any(), any(), any(), any(), any(), any(), any()))
+        when(transactionRepository.findBudgetTransactionsByWalletIds(any(), anyCollection(), any(), any(), any(), any(), any()))
                 .thenReturn(List.of());
 
         BudgetRequest updateReq = new BudgetRequest();
+        updateReq.setWalletIds(List.of(3L, 4L));
         updateReq.setAmount(new BigDecimal("2500000"));
         updateReq.setAlertPercent(new BigDecimal("90"));
+
         BudgetResponse updated = budgetService.updateBudget(1L, 10L, updateReq);
         assertEquals(new BigDecimal("2500000.00"), updated.getAmount());
         assertEquals(new BigDecimal("90.00"), updated.getAlertPercent());
+        assertEquals(3L, updated.getWalletId());
+        assertEquals(List.of(3L, 4L), updated.getWalletIds());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<BudgetWallet>> deleteCaptor = ArgumentCaptor.forClass(List.class);
+        verify(budgetWalletRepository).deleteAll(deleteCaptor.capture());
+        assertEquals(1, deleteCaptor.getValue().size());
+        assertEquals(new BudgetWalletId("10", "2"), deleteCaptor.getValue().get(0).getId());
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<BudgetWallet>> saveCaptor = ArgumentCaptor.forClass(List.class);
+        verify(budgetWalletRepository).saveAll(saveCaptor.capture());
+        assertEquals(1, saveCaptor.getValue().size());
+        assertEquals(new BudgetWalletId("10", "4"), saveCaptor.getValue().get(0).getId());
 
         budgetService.deleteBudget(1L, 10L);
         assertEquals(BudgetStatus.INACTIVE, budget.getStatus());

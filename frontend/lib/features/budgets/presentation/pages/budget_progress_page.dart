@@ -9,16 +9,19 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_page_bar.dart';
 import '../../../../core/widgets/app_segmented_tabs.dart';
 import '../../domain/entities/budget.dart';
+import '../../domain/repositories/budget_repository.dart';
 import '../widgets/budget_progress_chart.dart';
 
 /// UI-08.6 Tiến độ chi tiêu.
 class BudgetProgressPage extends StatefulWidget {
   const BudgetProgressPage({
     required this.budget,
+    this.repository,
     super.key,
   });
 
   final BudgetEntity budget;
+  final BudgetRepository? repository;
 
   @override
   State<BudgetProgressPage> createState() => _BudgetProgressPageState();
@@ -26,11 +29,31 @@ class BudgetProgressPage extends StatefulWidget {
 
 class _BudgetProgressPageState extends State<BudgetProgressPage> {
   int _selectedTab = 0;
+  late BudgetProgressData _progress;
+
+  @override
+  void initState() {
+    super.initState();
+    _progress = BudgetProgressData.fromEntity(widget.budget);
+    _loadProgressFromBackend();
+  }
+
+  Future<void> _loadProgressFromBackend() async {
+    final repository = widget.repository;
+    if (repository == null) return;
+    try {
+      final fetched = await repository.getBudgetProgress(widget.budget.id);
+      if (!mounted || fetched == null) return;
+      setState(() => _progress = fetched);
+    } catch (_) {
+      // Keep locally derived fallback if progress endpoint fails temporarily.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final budget = widget.budget;
-    final milestones = budget.buildMilestones();
+    final milestones = _progress.milestones;
 
     return AppPageScaffold(
       body: Padding(
@@ -56,10 +79,14 @@ class _BudgetProgressPageState extends State<BudgetProgressPage> {
                 children: [
                   BudgetProgressChartCard(
                     budget: budget,
+                    progress: _progress,
                     isDailyMode: _selectedTab == 1,
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  _PaceInsightBanner(budget: budget),
+                  _PaceInsightBanner(
+                    budget: budget,
+                    progress: _progress,
+                  ),
                   const SizedBox(height: AppSpacing.lg),
                   AppCard(
                     child: Column(
@@ -86,15 +113,20 @@ class _BudgetProgressPageState extends State<BudgetProgressPage> {
 }
 
 class _PaceInsightBanner extends StatelessWidget {
-  const _PaceInsightBanner({required this.budget});
+  const _PaceInsightBanner({
+    required this.budget,
+    required this.progress,
+  });
 
   final BudgetEntity budget;
+  final BudgetProgressData progress;
 
   @override
   Widget build(BuildContext context) {
-    final evenDailyPace = budget.limitAmount / budget.totalDays;
-    final isSpendingFast = budget.dailyAverage > evenDailyPace;
-    final exhaustion = budget.projectedExhaustionDate;
+    final totalDays = progress.totalDays > 0 ? progress.totalDays : 1;
+    final evenDailyPace = progress.limitAmount / totalDays;
+    final isSpendingFast = progress.dailyAverage > evenDailyPace;
+    final exhaustion = progress.projectedExhaustionDate;
 
     final String title;
     final String description;
@@ -102,28 +134,28 @@ class _PaceInsightBanner extends StatelessWidget {
     final Color iconColor;
     final IconData icon;
 
-    if (budget.spentAmount > budget.limitAmount) {
+    if (progress.spentAmount > progress.limitAmount) {
       title = 'Đã vượt hạn mức ngân sách';
       description =
-          'Bạn đã chi vượt ${CurrencyFormatter.formatVnd(budget.overLimitAmount)}. Hãy cân nhắc điều chỉnh hạn mức hoặc giảm chi tiêu.';
+          'Bạn đã chi vượt ${CurrencyFormatter.formatVnd(progress.overLimitAmount)}. Hãy cân nhắc điều chỉnh hạn mức hoặc giảm chi tiêu.';
       backgroundColor = AppColors.shoppingSurface;
       iconColor = AppColors.dangerBright;
       icon = Icons.warning_amber_rounded;
     } else if (isSpendingFast && exhaustion != null) {
       final daysEarly =
-          budget.endDate.difference(exhaustion).inDays.clamp(0, budget.totalDays);
+          budget.endDate.difference(exhaustion).inDays.clamp(0, totalDays);
       title = 'Đang chi nhanh hơn dự kiến';
       description =
           'Với tốc độ hiện tại, ngân sách sẽ hết vào ${AppDateTime.formatShortDayMonth(exhaustion)}'
           '${daysEarly > 0 ? ', sớm hơn $daysEarly ngày' : ''}. '
-          'Hãy giữ mức ${CurrencyFormatter.formatVnd(budget.dailySuggested)}/ngày.';
+          'Hãy giữ mức ${CurrencyFormatter.formatVnd(progress.dailySuggested)}/ngày.';
       backgroundColor = AppColors.travelSurface;
       iconColor = AppColors.warningText;
       icon = Icons.warning_amber_rounded;
     } else {
       title = 'Chi tiêu đang đúng kế hoạch';
       description =
-          'Tốc độ hiện tại ổn định. Bạn có thể chi tối đa ${CurrencyFormatter.formatVnd(budget.dailySuggested)}/ngày trong ${budget.remainingDays} ngày tới.';
+          'Tốc độ hiện tại ổn định. Bạn có thể chi tối đa ${CurrencyFormatter.formatVnd(progress.dailySuggested)}/ngày trong ${progress.remainingDays} ngày tới.';
       backgroundColor = const Color(0xFFE3F4EC);
       iconColor = AppColors.success;
       icon = Icons.check_circle_outline_rounded;

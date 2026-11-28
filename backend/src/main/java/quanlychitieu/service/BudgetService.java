@@ -10,6 +10,7 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,8 @@ import quanlychitieu.dto.BudgetRequest;
 import quanlychitieu.dto.BudgetResponse;
 import quanlychitieu.dto.BudgetTransactionDto;
 import quanlychitieu.entity.Budget;
+import quanlychitieu.entity.BudgetWallet;
+import quanlychitieu.entity.BudgetWalletId;
 import quanlychitieu.entity.Category;
 import quanlychitieu.entity.Transaction;
 import quanlychitieu.entity.User;
@@ -42,6 +45,7 @@ import quanlychitieu.enums.TransactionStatus;
 import quanlychitieu.enums.TransactionType;
 import quanlychitieu.enums.WalletStatus;
 import quanlychitieu.repository.BudgetRepository;
+import quanlychitieu.repository.BudgetWalletRepository;
 import quanlychitieu.repository.CategoryRepository;
 import quanlychitieu.repository.TransactionRepository;
 import quanlychitieu.repository.WalletRepository;
@@ -55,6 +59,7 @@ public class BudgetService {
     private static final LocalTime END_OF_DAY = LocalTime.of(23, 59, 59);
 
     private final BudgetRepository budgetRepository;
+    private final BudgetWalletRepository budgetWalletRepository;
     private final CategoryRepository categoryRepository;
     private final WalletRepository walletRepository;
     private final TransactionRepository transactionRepository;
@@ -90,17 +95,25 @@ public class BudgetService {
         DateRange filterRange = resolveFilterRange(periodFilterId, startDate, endDate);
 
         List<Budget> budgets = budgetRepository.findActiveByUserId(userId, targetStatus);
+        Map<Long, List<Long>> walletIdsByBudget = loadWalletIdsByBudget(budgets);
+
         return budgets.stream()
-                .filter(budget -> walletId == null || budget.getWallet().getWalletId().equals(walletId))
                 .filter(budget -> matchesDateRange(budget, filterRange))
-                .map(budget -> toBudgetResponse(budget, userId, true))
+                .filter(budget -> walletId == null
+                        || walletIdsByBudget.getOrDefault(budget.getBudgetId(), List.of()).contains(walletId))
+                .map(budget -> toBudgetResponse(
+                        budget,
+                        walletIdsByBudget.get(budget.getBudgetId()),
+                        userId,
+                        true))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public BudgetResponse getBudgetById(Long userId, Long budgetId) {
         Budget budget = getOwnedActiveBudget(userId, budgetId);
-        return toBudgetResponse(budget, userId, true);
+        List<Long> walletIds = getWalletIdsForBudget(budget);
+        return toBudgetResponse(budget, walletIds, userId, true);
     }
 
     @Transactional(readOnly = true)
@@ -109,6 +122,7 @@ public class BudgetService {
             Long budgetId,
             LocalDate referenceDate) {
         Budget budget = getOwnedActiveBudget(userId, budgetId);
+        List<Long> walletIds = getWalletIdsForBudget(budget);
         LocalDate start = budget.getStartDate();
         LocalDate end = resolveEffectiveEndDate(budget.getPeriod(), start, budget.getEndDate());
         LocalDate today = referenceDate != null ? referenceDate : LocalDate.now();
@@ -119,14 +133,16 @@ public class BudgetService {
         long remainingDays = Math.max(0, ChronoUnit.DAYS.between(today, end) + 1);
 
         Long categoryId = budget.getCategory() != null ? budget.getCategory().getCategoryId() : null;
-        List<Transaction> transactions = transactionRepository.findBudgetTransactions(
-                userId,
-                budget.getWallet().getWalletId(),
-                categoryId,
-                TransactionType.EXPENSE,
-                TransactionStatus.SUCCESS,
-                start.atStartOfDay(),
-                end.atTime(END_OF_DAY));
+        List<Transaction> transactions = walletIds.isEmpty()
+                ? List.of()
+                : transactionRepository.findBudgetTransactionsByWalletIds(
+                        userId,
+                        walletIds,
+                        categoryId,
+                        TransactionType.EXPENSE,
+                        TransactionStatus.SUCCESS,
+                        start.atStartOfDay(),
+                        end.atTime(END_OF_DAY));
 
         Map<LocalDate, BigDecimal> dailyTotals = transactions.stream()
                 .collect(Collectors.groupingBy(
@@ -206,6 +222,7 @@ public class BudgetService {
 
         return BudgetProgressResponse.builder()
                 .budgetId(budget.getBudgetId())
+                .walletIds(walletIds)
                 .budgetName(budget.getBudgetName())
                 .categoryName(categoryName)
                 .period(budget.getPeriod())
@@ -235,7 +252,8 @@ public class BudgetService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dữ liệu tạo ngân sách không được để trống");
         }
 
-        Wallet primaryWallet = resolvePrimaryWallet(user.getUserId(), request);
+        List<Wallet> wallets = resolveTargetWallets(user.getUserId(), request);
+        List<Long> walletIds = wallets.stream().map(Wallet::getWalletId).toList();
         Category category = resolveCategory(user.getUserId(), request.getCategoryId());
         BigDecimal amount = validateAmount(request.getAmount());
         BudgetPeriod period = request.getPeriod() != null ? request.getPeriod() : BudgetPeriod.MONTH;
@@ -246,7 +264,7 @@ public class BudgetService {
         boolean repeatMonthly = request.getRepeatMonthly() == null || request.getRepeatMonthly();
 
         Budget budget = Budget.builder()
-                .wallet(primaryWallet)
+                .wallet(wallets.get(0))
                 .category(category)
                 .budgetName(budgetName)
                 .amount(amount)
@@ -259,7 +277,8 @@ public class BudgetService {
                 .build();
 
         Budget saved = budgetRepository.save(budget);
-        return toBudgetResponse(saved, user.getUserId(), repeatMonthly);
+        syncBudgetWallets(saved.getBudgetId(), walletIds);
+        return toBudgetResponse(saved, walletIds, user.getUserId(), repeatMonthly);
     }
 
     @Transactional
@@ -278,8 +297,11 @@ public class BudgetService {
                     "Ngân sách đã bị xóa hoặc không còn hoạt động");
         }
 
+        List<Long> updatedWalletIds = null;
         if (request.getWalletId() != null || (request.getWalletIds() != null && !request.getWalletIds().isEmpty())) {
-            budget.setWallet(resolvePrimaryWallet(userId, request));
+            List<Wallet> wallets = resolveTargetWallets(userId, request);
+            budget.setWallet(wallets.get(0));
+            updatedWalletIds = wallets.stream().map(Wallet::getWalletId).toList();
         }
 
         if (request.getCategoryId() != null) {
@@ -318,7 +340,16 @@ public class BudgetService {
 
         boolean repeatMonthly = request.getRepeatMonthly() == null || request.getRepeatMonthly();
         Budget saved = budgetRepository.save(budget);
-        return toBudgetResponse(saved, userId, repeatMonthly);
+
+        List<Long> finalWalletIds;
+        if (updatedWalletIds != null) {
+            syncBudgetWallets(saved.getBudgetId(), updatedWalletIds);
+            finalWalletIds = updatedWalletIds;
+        } else {
+            finalWalletIds = getWalletIdsForBudget(saved);
+        }
+
+        return toBudgetResponse(saved, finalWalletIds, userId, repeatMonthly);
     }
 
     @Transactional
@@ -341,31 +372,138 @@ public class BudgetService {
         return budget;
     }
 
-    private Wallet resolvePrimaryWallet(Long userId, BudgetRequest request) {
-        Long targetWalletId = request.getWalletId();
-        if (targetWalletId == null && request.getWalletIds() != null && !request.getWalletIds().isEmpty()) {
-            targetWalletId = request.getWalletIds().get(0);
-        }
-        if (targetWalletId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn ít nhất một ví áp dụng");
-        }
-
-        if (request.getWalletIds() != null) {
+    private List<Wallet> resolveTargetWallets(Long userId, BudgetRequest request) {
+        Set<Long> requestedIds = new LinkedHashSet<>();
+        if (request.getWalletIds() != null && !request.getWalletIds().isEmpty()) {
             for (Long wId : request.getWalletIds()) {
                 if (wId != null) {
-                    walletRepository.findAccessibleWalletById(wId, userId, WalletStatus.ACTIVE)
-                            .orElseThrow(() -> new ResponseStatusException(
-                                    HttpStatus.BAD_REQUEST,
-                                    "Ví không hợp lệ hoặc không thuộc quyền truy cập: " + wId));
+                    requestedIds.add(wId);
                 }
             }
         }
+        if (requestedIds.isEmpty() && request.getWalletId() != null) {
+            requestedIds.add(request.getWalletId());
+        }
+        if (requestedIds.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn ít nhất một ví áp dụng");
+        }
 
-        Long finalWalletId = targetWalletId;
-        return walletRepository.findAccessibleWalletById(finalWalletId, userId, WalletStatus.ACTIVE)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Không tìm thấy ví hoạt động với ID: " + finalWalletId));
+        List<Wallet> wallets = new ArrayList<>();
+        for (Long wId : requestedIds) {
+            Wallet wallet = walletRepository.findAccessibleWalletById(wId, userId, WalletStatus.ACTIVE)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Ví không hợp lệ hoặc không thuộc quyền truy cập: " + wId));
+            wallets.add(wallet);
+        }
+        return wallets;
+    }
+
+    private void syncBudgetWallets(Long budgetId, List<Long> targetWalletIds) {
+        String budgetIdKey = String.valueOf(budgetId);
+        List<BudgetWallet> existing = budgetWalletRepository.findByIdBudgetId(budgetIdKey);
+        Set<String> targetKeys = targetWalletIds.stream()
+                .map(String::valueOf)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        Set<String> existingKeys = new LinkedHashSet<>();
+        List<BudgetWallet> toDelete = new ArrayList<>();
+        for (BudgetWallet bw : existing) {
+            if (bw.getId() == null || bw.getId().getWalletId() == null) {
+                continue;
+            }
+            String walletKey = bw.getId().getWalletId().trim();
+            existingKeys.add(walletKey);
+            if (!targetKeys.contains(walletKey)) {
+                toDelete.add(bw);
+            }
+        }
+
+        List<BudgetWallet> toInsert = new ArrayList<>();
+        for (String walletKey : targetKeys) {
+            if (!existingKeys.contains(walletKey)) {
+                toInsert.add(BudgetWallet.builder()
+                        .id(new BudgetWalletId(budgetIdKey, walletKey))
+                        .build());
+            }
+        }
+
+        if (!toDelete.isEmpty()) {
+            budgetWalletRepository.deleteAll(toDelete);
+        }
+        if (!toInsert.isEmpty()) {
+            budgetWalletRepository.saveAll(toInsert);
+        }
+    }
+
+    private Map<Long, List<Long>> loadWalletIdsByBudget(List<Budget> budgets) {
+        Map<Long, List<Long>> result = new HashMap<>();
+        if (budgets.isEmpty()) {
+            return result;
+        }
+
+        List<String> budgetKeys = budgets.stream()
+                .map(b -> String.valueOf(b.getBudgetId()))
+                .toList();
+        List<BudgetWallet> rows = budgetWalletRepository.findByIdBudgetIdIn(budgetKeys);
+
+        Map<String, List<Long>> rawMap = new HashMap<>();
+        for (BudgetWallet bw : rows) {
+            if (bw.getId() == null || bw.getId().getBudgetId() == null || bw.getId().getWalletId() == null) {
+                continue;
+            }
+            Long parsedWalletId = tryParseLong(bw.getId().getWalletId());
+            if (parsedWalletId != null) {
+                rawMap.computeIfAbsent(bw.getId().getBudgetId().trim(), k -> new ArrayList<>())
+                        .add(parsedWalletId);
+            }
+        }
+
+        for (Budget budget : budgets) {
+            List<Long> mapped = rawMap.get(String.valueOf(budget.getBudgetId()));
+            result.put(budget.getBudgetId(), normalizeWalletIds(budget, mapped));
+        }
+        return result;
+    }
+
+    private List<Long> getWalletIdsForBudget(Budget budget) {
+        List<BudgetWallet> rows = budgetWalletRepository.findByIdBudgetId(String.valueOf(budget.getBudgetId()));
+        List<Long> mapped = new ArrayList<>();
+        for (BudgetWallet bw : rows) {
+            if (bw.getId() != null && bw.getId().getWalletId() != null) {
+                Long parsedWalletId = tryParseLong(bw.getId().getWalletId());
+                if (parsedWalletId != null) {
+                    mapped.add(parsedWalletId);
+                }
+            }
+        }
+        return normalizeWalletIds(budget, mapped);
+    }
+
+    private List<Long> normalizeWalletIds(Budget budget, List<Long> mapped) {
+        Long primaryWalletId = budget.getWallet() != null ? budget.getWallet().getWalletId() : null;
+        if (mapped == null || mapped.isEmpty()) {
+            return primaryWalletId != null ? List.of(primaryWalletId) : List.of();
+        }
+
+        Set<Long> uniqueSorted = new TreeSet<>(mapped);
+        List<Long> ordered = new ArrayList<>(uniqueSorted.size());
+        if (primaryWalletId != null && uniqueSorted.remove(primaryWalletId)) {
+            ordered.add(primaryWalletId);
+        }
+        ordered.addAll(uniqueSorted);
+        return ordered;
+    }
+
+    private Long tryParseLong(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private Category resolveCategory(Long userId, Long categoryId) {
@@ -489,7 +627,11 @@ public class BudgetService {
                 .build();
     }
 
-    private BudgetResponse toBudgetResponse(Budget budget, Long userId, boolean repeatMonthly) {
+    private BudgetResponse toBudgetResponse(
+            Budget budget,
+            List<Long> resolvedWalletIds,
+            Long userId,
+            boolean repeatMonthly) {
         LocalDate effectiveEnd = resolveEffectiveEndDate(
                 budget.getPeriod(),
                 budget.getStartDate(),
@@ -497,38 +639,48 @@ public class BudgetService {
         LocalDateTime startTime = budget.getStartDate().atStartOfDay();
         LocalDateTime endTime = effectiveEnd.atTime(END_OF_DAY);
 
-        Long walletId = budget.getWallet().getWalletId();
+        List<Long> walletIds = (resolvedWalletIds != null && !resolvedWalletIds.isEmpty())
+                ? resolvedWalletIds
+                : (budget.getWallet() != null ? List.of(budget.getWallet().getWalletId()) : List.of());
+        Long primaryWalletId = !walletIds.isEmpty()
+                ? walletIds.get(0)
+                : (budget.getWallet() != null ? budget.getWallet().getWalletId() : null);
+
         Long categoryId = budget.getCategory() != null ? budget.getCategory().getCategoryId() : null;
         String categoryName = budget.getCategory() != null ? budget.getCategory().getCategoryName() : null;
 
-        BigDecimal spentAmount = transactionRepository.sumBudgetSpent(
-                userId,
-                walletId,
-                categoryId,
-                TransactionType.EXPENSE,
-                TransactionStatus.SUCCESS,
-                startTime,
-                endTime);
+        BigDecimal spentAmount = walletIds.isEmpty()
+                ? BigDecimal.ZERO
+                : transactionRepository.sumBudgetSpentByWalletIds(
+                        userId,
+                        walletIds,
+                        categoryId,
+                        TransactionType.EXPENSE,
+                        TransactionStatus.SUCCESS,
+                        startTime,
+                        endTime);
         if (spentAmount == null) {
             spentAmount = BigDecimal.ZERO;
         }
 
-        List<BudgetTransactionDto> transactionDtos = transactionRepository.findBudgetTransactions(
-                userId,
-                walletId,
-                categoryId,
-                TransactionType.EXPENSE,
-                TransactionStatus.SUCCESS,
-                startTime,
-                endTime)
-                .stream()
-                .map(tx -> toTransactionDto(tx, categoryName, budget.getBudgetName()))
-                .toList();
+        List<BudgetTransactionDto> transactionDtos = walletIds.isEmpty()
+                ? List.of()
+                : transactionRepository.findBudgetTransactionsByWalletIds(
+                        userId,
+                        walletIds,
+                        categoryId,
+                        TransactionType.EXPENSE,
+                        TransactionStatus.SUCCESS,
+                        startTime,
+                        endTime)
+                        .stream()
+                        .map(tx -> toTransactionDto(tx, categoryName, budget.getBudgetName()))
+                        .toList();
 
         return BudgetResponse.builder()
                 .budgetId(budget.getBudgetId())
-                .walletId(walletId)
-                .walletIds(List.of(walletId))
+                .walletId(primaryWalletId)
+                .walletIds(walletIds)
                 .categoryId(categoryId)
                 .categoryName(categoryName)
                 .budgetName(budget.getBudgetName())

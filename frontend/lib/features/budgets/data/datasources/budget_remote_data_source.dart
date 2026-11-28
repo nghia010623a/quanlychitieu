@@ -20,6 +20,8 @@ abstract class BudgetRemoteDataSource {
 
   Future<BudgetModel?> fetchBudgetById(String budgetId);
 
+  Future<BudgetProgressData?> fetchBudgetProgress(String budgetId);
+
   Future<BudgetModel> createBudget({
     required BudgetCategory category,
     required double limitAmount,
@@ -358,6 +360,13 @@ class MockBudgetRemoteDataSource implements BudgetRemoteDataSource {
       if (budget.id == budgetId) return budget;
     }
     return null;
+  }
+
+  @override
+  Future<BudgetProgressData?> fetchBudgetProgress(String budgetId) async {
+    final budget = await fetchBudgetById(budgetId);
+    if (budget == null) return null;
+    return BudgetProgressData.fromEntity(budget);
   }
 
   @override

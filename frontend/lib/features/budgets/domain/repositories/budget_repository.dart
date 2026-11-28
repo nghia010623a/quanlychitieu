@@ -32,6 +32,8 @@ abstract class BudgetRepository {
 
   Future<BudgetEntity?> getBudgetById(String budgetId);
 
+  Future<BudgetProgressData?> getBudgetProgress(String budgetId);
+
   Future<BudgetEntity> createBudget({
     required BudgetCategory category,
     required double limitAmount,

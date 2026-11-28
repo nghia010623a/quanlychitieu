@@ -114,6 +114,54 @@ class BudgetMilestone {
   bool get isAchieved => achievedDate != null;
 }
 
+/// Progress snapshot from `/api/budgets/{id}/progress` (or computed locally for mocks).
+class BudgetProgressData {
+  const BudgetProgressData({
+    required this.dailySeries,
+    required this.milestones,
+    required this.spentAmount,
+    required this.limitAmount,
+    required this.remainingAmount,
+    required this.overLimitAmount,
+    required this.dailyAverage,
+    required this.dailySuggested,
+    required this.totalDays,
+    required this.elapsedDays,
+    required this.remainingDays,
+    this.projectedExhaustionDate,
+  });
+
+  factory BudgetProgressData.fromEntity(BudgetEntity budget) {
+    return BudgetProgressData(
+      dailySeries: budget.buildDailySeries(),
+      milestones: budget.buildMilestones(),
+      spentAmount: budget.spentAmount,
+      limitAmount: budget.limitAmount,
+      remainingAmount: budget.remainingAmount,
+      overLimitAmount: budget.overLimitAmount,
+      dailyAverage: budget.dailyAverage,
+      dailySuggested: budget.dailySuggested,
+      totalDays: budget.totalDays,
+      elapsedDays: budget.elapsedDays,
+      remainingDays: budget.remainingDays,
+      projectedExhaustionDate: budget.projectedExhaustionDate,
+    );
+  }
+
+  final List<BudgetDailyPoint> dailySeries;
+  final List<BudgetMilestone> milestones;
+  final double spentAmount;
+  final double limitAmount;
+  final double remainingAmount;
+  final double overLimitAmount;
+  final double dailyAverage;
+  final double dailySuggested;
+  final int totalDays;
+  final int elapsedDays;
+  final int remainingDays;
+  final DateTime? projectedExhaustionDate;
+}
+
 /// Core domain entity for a user budget (maps to `budgets` table).
 class BudgetEntity {
   const BudgetEntity({

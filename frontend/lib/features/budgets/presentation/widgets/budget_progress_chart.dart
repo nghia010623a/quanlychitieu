@@ -14,15 +14,20 @@ class BudgetProgressChartCard extends StatelessWidget {
   const BudgetProgressChartCard({
     required this.budget,
     required this.isDailyMode,
+    this.progress,
     super.key,
   });
 
   final BudgetEntity budget;
+  final BudgetProgressData? progress;
   final bool isDailyMode;
 
   @override
   Widget build(BuildContext context) {
-    final series = budget.buildDailySeries();
+    final effectiveProgress = progress ?? BudgetProgressData.fromEntity(budget);
+    final series = effectiveProgress.dailySeries.isNotEmpty
+        ? effectiveProgress.dailySeries
+        : budget.buildDailySeries();
     final periodLabel = budget.periodSummaryLabel;
 
     return Container(
@@ -42,7 +47,7 @@ class BudgetProgressChartCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'Đã chi ${CurrencyFormatter.formatVnd(budget.spentAmount)} / ${CurrencyFormatter.formatVnd(budget.limitAmount)}',
+            'Đã chi ${CurrencyFormatter.formatVnd(effectiveProgress.spentAmount)} / ${CurrencyFormatter.formatVnd(effectiveProgress.limitAmount)}',
             style: AppTypography.captionSmall,
           ),
           const SizedBox(height: AppSpacing.md),
@@ -51,8 +56,16 @@ class BudgetProgressChartCard extends StatelessWidget {
             width: double.infinity,
             child: CustomPaint(
               painter: isDailyMode
-                  ? _DailyBarChartPainter(budget: budget, series: series)
-                  : _CumulativeLineChartPainter(budget: budget, series: series),
+                  ? _DailyBarChartPainter(
+                      budget: budget,
+                      progress: effectiveProgress,
+                      series: series,
+                    )
+                  : _CumulativeLineChartPainter(
+                      budget: budget,
+                      progress: effectiveProgress,
+                      series: series,
+                    ),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
@@ -148,10 +161,12 @@ class _LegendItem extends StatelessWidget {
 class _CumulativeLineChartPainter extends CustomPainter {
   _CumulativeLineChartPainter({
     required this.budget,
+    required this.progress,
     required this.series,
   });
 
   final BudgetEntity budget;
+  final BudgetProgressData progress;
   final List<BudgetDailyPoint> series;
 
   @override
@@ -159,12 +174,12 @@ class _CumulativeLineChartPainter extends CustomPainter {
     const topPadding = 24.0;
     const bottomPadding = 6.0;
     final chartHeight = size.height - topPadding - bottomPadding;
-    final totalDays = math.max(budget.totalDays - 1, 1);
+    final totalDays = math.max(progress.totalDays - 1, 1);
 
-    final projectedFinal = budget.dailyAverage * budget.totalDays;
+    final projectedFinal = progress.dailyAverage * progress.totalDays;
     final maxY = math.max(
-      budget.limitAmount * 1.18,
-      math.max(projectedFinal * 1.05, budget.spentAmount * 1.15),
+      progress.limitAmount * 1.18,
+      math.max(projectedFinal * 1.05, progress.spentAmount * 1.15),
     );
 
     double yFor(double value) {
@@ -323,18 +338,21 @@ class _CumulativeLineChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _CumulativeLineChartPainter oldDelegate) {
     return oldDelegate.budget.id != budget.id ||
-        oldDelegate.budget.spentAmount != budget.spentAmount ||
-        oldDelegate.budget.limitAmount != budget.limitAmount;
+        oldDelegate.progress.spentAmount != progress.spentAmount ||
+        oldDelegate.progress.limitAmount != progress.limitAmount ||
+        oldDelegate.series.length != series.length;
   }
 }
 
 class _DailyBarChartPainter extends CustomPainter {
   _DailyBarChartPainter({
     required this.budget,
+    required this.progress,
     required this.series,
   });
 
   final BudgetEntity budget;
+  final BudgetProgressData progress;
   final List<BudgetDailyPoint> series;
 
   @override
@@ -343,9 +361,9 @@ class _DailyBarChartPainter extends CustomPainter {
     const bottomPadding = 6.0;
     final chartHeight = size.height - topPadding - bottomPadding;
 
-    final dailyCap = budget.dailySuggested > 0
-        ? budget.dailySuggested
-        : (budget.limitAmount / math.max(budget.totalDays, 1));
+    final dailyCap = progress.dailySuggested > 0
+        ? progress.dailySuggested
+        : (progress.limitAmount / math.max(progress.totalDays, 1));
     final maxDaily = series.fold<double>(
       dailyCap * 1.25,
       (prev, p) => math.max(prev, p.dailyAmount * 1.15),

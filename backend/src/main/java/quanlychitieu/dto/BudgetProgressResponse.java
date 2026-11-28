@@ -13,6 +13,7 @@ import quanlychitieu.enums.BudgetPeriod;
 public class BudgetProgressResponse {
 
     private Long budgetId;
+    private List<Long> walletIds;
     private String budgetName;
     private String categoryName;
     private BudgetPeriod period;

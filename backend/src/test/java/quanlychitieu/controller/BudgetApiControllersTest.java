@@ -75,7 +75,7 @@ class BudgetApiControllersTest {
         return BudgetResponse.builder()
                 .budgetId(10L)
                 .walletId(2L)
-                .walletIds(List.of(2L))
+                .walletIds(List.of(2L, 3L))
                 .categoryId(5L)
                 .categoryName("Ăn uống")
                 .budgetName("Ăn uống")
@@ -136,7 +136,8 @@ class BudgetApiControllersTest {
         mockMvc.perform(get("/api/budgets/10").param("userId", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.budgetId").value(10))
-                .andExpect(jsonPath("$.walletIds[0]").value(2));
+                .andExpect(jsonPath("$.walletIds[0]").value(2))
+                .andExpect(jsonPath("$.walletIds[1]").value(3));
     }
 
     @Test
@@ -145,6 +146,7 @@ class BudgetApiControllersTest {
         when(budgetService.getBudgetProgress(1L, 10L, LocalDate.of(2026, 11, 15)))
                 .thenReturn(BudgetProgressResponse.builder()
                         .budgetId(10L)
+                        .walletIds(List.of(2L, 3L))
                         .budgetName("Ăn uống")
                         .categoryName("Ăn uống")
                         .period(BudgetPeriod.MONTH)

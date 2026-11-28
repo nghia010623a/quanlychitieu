@@ -74,7 +74,7 @@ void main() {
             {
               'budgetId': 10,
               'walletId': 2,
-              'walletIds': [2],
+              'walletIds': [2, 3],
               'categoryId': 5,
               'categoryName': 'Ăn uống',
               'budgetName': 'Ăn uống',
@@ -98,6 +98,51 @@ void main() {
               ],
             },
           ]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+
+      if (request.method == 'GET' && path == '/api/budgets/10/progress') {
+        return http.Response(
+          jsonEncode({
+            'budgetId': 10,
+            'walletIds': [2, 3],
+            'budgetName': 'Ăn uống',
+            'categoryName': 'Ăn uống',
+            'period': 'MONTH',
+            'startDate': '2026-11-01',
+            'endDate': '2026-11-30',
+            'limitAmount': 3000000,
+            'spentAmount': 1800000,
+            'remainingAmount': 1200000,
+            'overLimitAmount': 0,
+            'progressPercent': 60,
+            'alertPercent': 80,
+            'healthStatus': 'ON_TRACK',
+            'totalDays': 30,
+            'elapsedDays': 14,
+            'remainingDays': 16,
+            'dailyAverage': 128571.43,
+            'dailySuggested': 75000,
+            'projectedExhaustionDate': '2026-11-25',
+            'dailySeries': [
+              {
+                'date': '2026-11-01',
+                'dailyAmount': 100000,
+                'cumulativeAmount': 100000,
+              },
+            ],
+            'milestones': [
+              {
+                'percent': 50,
+                'targetAmount': 1500000,
+                'achievedDate': '2026-11-12',
+                'projectedDate': null,
+                'achieved': true,
+              },
+            ],
+          }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
@@ -194,9 +239,17 @@ void main() {
     );
     expect(budgets, hasLength(1));
     expect(budgets.first.id, '10');
+    expect(budgets.first.walletIds, ['2', '3']);
     expect(budgets.first.spentAmount, 1800000);
     expect(budgets.first.transactions.first.title, 'Bún chả Hương Liên');
     expect(budgets.first.transactions.first.amount, -85000);
+
+    final progress = await dataSource.fetchBudgetProgress('10');
+    expect(progress, isNotNull);
+    expect(progress!.spentAmount, 1800000);
+    expect(progress.dailySeries, hasLength(1));
+    expect(progress.milestones.first.isAchieved, isTrue);
+    expect(progress.projectedExhaustionDate, DateTime(2026, 11, 25));
 
     final missing = await dataSource.fetchBudgetById('999');
     expect(missing, isNull);
