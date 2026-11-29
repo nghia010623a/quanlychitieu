@@ -9,6 +9,7 @@ import '../core/widgets/app_page_bar.dart';
 import '../core/widgets/app_state_view.dart';
 import '../features/auth/presentation/pages/login_page.dart';
 import '../features/budgets/budgets.dart';
+import '../features/groups/groups.dart';
 import '../features/transactions/transactions.dart';
 import '../features/wallets/wallets.dart';
 import 'di/app_dependencies.dart';
@@ -52,7 +53,7 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final currentUser = widget.dependencies.authSession.currentUser;
     final greetingName = (currentUser != null &&
-            currentUser.fullName.trim().isNotEmpty)
+        currentUser.fullName.trim().isNotEmpty)
         ? currentUser.fullName
         : currentUser?.nickname;
 
@@ -78,10 +79,10 @@ class _AppShellState extends State<AppShell> {
         repository: widget.dependencies.budgetRepository,
         showBackButton: false,
       ),
-      const _ModulePlaceholderPage(
-        title: 'Nhóm',
-        subtitle: 'Quỹ nhóm và bạn bè sẽ được tích hợp tại đây.',
-        icon: Icons.group_outlined,
+      GroupListPage(
+        groupDataSource: widget.dependencies.groupDataSource,
+        friendDataSource: widget.dependencies.friendDataSource,
+        showBackButton: false,
       ),
       widget.dependencies.authSession.isAuthenticated
           ? _AuthenticatedAccountView(dependencies: widget.dependencies)
@@ -206,7 +207,7 @@ class _AuthenticatedAccountView extends StatelessWidget {
                 if (!context.mounted) return;
                 Navigator.of(context).pushNamedAndRemoveUntil(
                   AppRoutes.login,
-                  (route) => false,
+                      (route) => false,
                 );
               },
             ),

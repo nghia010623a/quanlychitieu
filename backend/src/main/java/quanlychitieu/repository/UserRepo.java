@@ -24,4 +24,6 @@ public interface UserRepo extends JpaRepository<User, Long> {
     Optional<User> findByNicknameOrEmail(@Param("identifier") String identifier);
 
     Optional<User> findFirstByStatusOrderByUserIdAsc(UserStatus status);
+
+    Optional<User> findByPhone(String phone);
 }

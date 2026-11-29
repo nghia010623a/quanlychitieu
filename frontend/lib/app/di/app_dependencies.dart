@@ -3,6 +3,7 @@ import '../../core/storage/auth_session.dart';
 import '../../features/auth/data/datasources/AuthAPI.dart';
 import '../../features/auth/data/repositories/AuthRepo.dart';
 import '../../features/budgets/budgets.dart';
+import '../../features/groups/groups.dart';
 import '../../features/transactions/transactions.dart';
 import '../../features/wallets/wallets.dart';
 
@@ -16,6 +17,8 @@ class AppDependencies {
     required this.walletRepository,
     required this.categoryRepository,
     required this.transactionRepository,
+    required this.groupDataSource,
+    required this.friendDataSource,
     required this.isMock,
   });
 
@@ -56,6 +59,8 @@ class AppDependencies {
       transactionRepository: TransactionRepositoryImpl(
         remoteDataSource: transactionDataSource,
       ),
+      groupDataSource: GroupRemoteDataSource(apiClient),
+      friendDataSource: FriendRemoteDataSource(apiClient),
       isMock: true,
     );
   }
@@ -89,6 +94,8 @@ class AppDependencies {
       transactionRepository: TransactionRepositoryImpl(
         remoteDataSource: transactionDataSource,
       ),
+      groupDataSource: GroupRemoteDataSource(apiClient),
+      friendDataSource: FriendRemoteDataSource(apiClient),
       isMock: false,
     );
   }
@@ -100,6 +107,8 @@ class AppDependencies {
   final WalletRepository walletRepository;
   final CategoryRepository categoryRepository;
   final TransactionRepository transactionRepository;
+  final GroupRemoteDataSource groupDataSource;
+  final FriendRemoteDataSource friendDataSource;
   final bool isMock;
 
   static WalletTransactionItem _toWalletTxItem(TransactionEntity tx) {
