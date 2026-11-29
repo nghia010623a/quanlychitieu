@@ -62,6 +62,8 @@ public class SecurityConfig {
                                 "/api/auth/logout",
                                 "/api/auth/register",
                                 "/api/public/**",
+//                                "/api/friends/**",
+//                                "/api/groups/**",
                                 "/error"
                         ).permitAll()
                         .anyRequest().authenticated()
