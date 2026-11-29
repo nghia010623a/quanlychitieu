@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import quanlychitieu.entity.User;
+import quanlychitieu.enums.UserStatus;
 
 @Repository
 public interface UserRepo extends JpaRepository<User, Long> {
@@ -21,4 +22,6 @@ public interface UserRepo extends JpaRepository<User, Long> {
 
     @Query("SELECT u FROM User u WHERE u.nickname = :identifier OR u.email = :identifier")
     Optional<User> findByNicknameOrEmail(@Param("identifier") String identifier);
+
+    Optional<User> findFirstByStatusOrderByUserIdAsc(UserStatus status);
 }

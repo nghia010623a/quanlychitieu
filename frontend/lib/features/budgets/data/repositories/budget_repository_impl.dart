@@ -35,6 +35,10 @@ class BudgetRepositoryImpl implements BudgetRepository {
       remoteDataSource.fetchBudgetById(budgetId);
 
   @override
+  Future<BudgetProgressData?> getBudgetProgress(String budgetId) =>
+      remoteDataSource.fetchBudgetProgress(budgetId);
+
+  @override
   Future<BudgetEntity> createBudget({
     required BudgetCategory category,
     required double limitAmount,

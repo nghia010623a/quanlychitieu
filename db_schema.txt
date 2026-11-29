@@ -1,0 +1,263 @@
+-- quanlychitieu.budget_wallets definition
+
+CREATE TABLE "budget_wallets" (
+  "budget_id" varchar(100) NOT NULL,
+  "wallet_it" varchar(100) NOT NULL,
+  PRIMARY KEY ("budget_id","wallet_it")
+);
+
+
+-- quanlychitieu.users definition
+
+CREATE TABLE "users" (
+  "user_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "nickname" varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "google_id" varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  "password_hash" varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  "full_name" varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "email" varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  "phone" varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  "date_of_birth" date DEFAULT NULL,
+  "status" enum('ACTIVE','LOCKED','DISABLED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY ("user_id"),
+  UNIQUE KEY "nickname" ("nickname"),
+  UNIQUE KEY "google_id" ("google_id"),
+  UNIQUE KEY "email" ("email"),
+  UNIQUE KEY "phone" ("phone")
+);
+
+
+-- quanlychitieu.bank_accounts definition
+
+CREATE TABLE "bank_accounts" (
+  "bank_account_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "user_id" bigint unsigned NOT NULL,
+  "bank_name" varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "account_number" varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "is_verified" tinyint(1) NOT NULL DEFAULT '0',
+  "is_default" tinyint(1) NOT NULL DEFAULT '0',
+  "status" enum('ACTIVE','UNLINKED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("bank_account_id"),
+  UNIQUE KEY "uq_user_bank_account" ("user_id","account_number"),
+  CONSTRAINT "fk_bank_user" FOREIGN KEY ("user_id") REFERENCES "users" ("user_id") ON DELETE CASCADE
+);
+
+
+-- quanlychitieu.categories definition
+
+CREATE TABLE "categories" (
+  "category_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "user_id" bigint unsigned DEFAULT NULL,
+  "group_id" bigint unsigned DEFAULT NULL,
+  "category_name" varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "category_type" enum('INCOME','EXPENSE') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "is_default" tinyint(1) NOT NULL DEFAULT '0',
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("category_id"),
+  KEY "idx_category_user" ("user_id"),
+  KEY "idx_category_group" ("group_id"),
+  CONSTRAINT "fk_category_user" FOREIGN KEY ("user_id") REFERENCES "users" ("user_id") ON DELETE CASCADE
+);
+
+
+-- quanlychitieu.friend_requests definition
+
+CREATE TABLE "friend_requests" (
+  "request_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "sender_id" bigint unsigned NOT NULL,
+  "receiver_id" bigint unsigned NOT NULL,
+  "status" enum('PENDING','ACCEPTED','DECLINED','CANCELLED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PENDING',
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "responded_at" datetime DEFAULT NULL,
+  PRIMARY KEY ("request_id"),
+  UNIQUE KEY "uq_friend_request" ("sender_id","receiver_id"),
+  KEY "fk_friend_request_receiver" ("receiver_id"),
+  CONSTRAINT "fk_friend_request_receiver" FOREIGN KEY ("receiver_id") REFERENCES "users" ("user_id") ON DELETE CASCADE,
+  CONSTRAINT "fk_friend_request_sender" FOREIGN KEY ("sender_id") REFERENCES "users" ("user_id") ON DELETE CASCADE
+);
+
+
+-- quanlychitieu.friendships definition
+
+CREATE TABLE "friendships" (
+  "user_id" bigint unsigned NOT NULL,
+  "friend_user_id" bigint unsigned NOT NULL,
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("user_id","friend_user_id"),
+  KEY "fk_friendship_friend" ("friend_user_id"),
+  CONSTRAINT "fk_friendship_friend" FOREIGN KEY ("friend_user_id") REFERENCES "users" ("user_id") ON DELETE CASCADE,
+  CONSTRAINT "fk_friendship_user" FOREIGN KEY ("user_id") REFERENCES "users" ("user_id") ON DELETE CASCADE,
+  CONSTRAINT "chk_friendship_not_self" CHECK ((user_id <> friend_user_id))
+);
+
+
+-- quanlychitieu.user_sessions definition
+
+CREATE TABLE "user_sessions" (
+  "session_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "user_id" bigint unsigned NOT NULL,
+  "refresh_token" varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "device_name" varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  "expires_at" datetime NOT NULL,
+  "revoked_at" datetime DEFAULT NULL,
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("session_id"),
+  UNIQUE KEY "refresh_token" ("refresh_token"),
+  KEY "fk_session_user" ("user_id"),
+  CONSTRAINT "fk_session_user" FOREIGN KEY ("user_id") REFERENCES "users" ("user_id") ON DELETE CASCADE
+);
+
+
+-- quanlychitieu.wallets definition
+
+CREATE TABLE "wallets" (
+  "wallet_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "wallet_type" enum('PERSONAL','GROUP') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "user_id" bigint unsigned DEFAULT NULL,
+  "group_id" bigint unsigned DEFAULT NULL,
+  "wallet_name" varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "balance" decimal(18,2) NOT NULL DEFAULT '0.00',
+  "currency" char(3) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'VND',
+  "status" enum('ACTIVE','LOCKED','CLOSED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("wallet_id"),
+  KEY "idx_wallet_user" ("user_id"),
+  KEY "idx_wallet_group" ("group_id"),
+  CONSTRAINT "fk_wallet_user" FOREIGN KEY ("user_id") REFERENCES "users" ("user_id"),
+  CONSTRAINT "chk_wallet_owner" CHECK ((((wallet_type = _utf8mb4'PERSONAL') and (user_id is not null) and (group_id is null)) or ((wallet_type = _utf8mb4'GROUP') and (group_id is not null) and (user_id is null))))
+);
+
+
+-- quanlychitieu.budgets definition
+
+CREATE TABLE "budgets" (
+  "budget_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "wallet_id" bigint unsigned NOT NULL,
+  "category_id" bigint unsigned DEFAULT NULL,
+  "budget_name" varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "amount" decimal(18,2) NOT NULL,
+  "period" enum('DAY','WEEK','MONTH','YEAR','CUSTOM') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "start_date" date NOT NULL,
+  "end_date" date DEFAULT NULL,
+  "alert_percent" decimal(5,2) NOT NULL DEFAULT '80.00',
+  "status" enum('ACTIVE','INACTIVE') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  "created_by" bigint unsigned NOT NULL,
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("budget_id"),
+  KEY "fk_budget_category" ("category_id"),
+  KEY "fk_budget_user" ("created_by"),
+  KEY "idx_budget_wallet_dates" ("wallet_id","start_date","end_date"),
+  CONSTRAINT "fk_budget_category" FOREIGN KEY ("category_id") REFERENCES "categories" ("category_id") ON DELETE SET NULL,
+  CONSTRAINT "fk_budget_user" FOREIGN KEY ("created_by") REFERENCES "users" ("user_id"),
+  CONSTRAINT "fk_budget_wallet" FOREIGN KEY ("wallet_id") REFERENCES "wallets" ("wallet_id") ON DELETE CASCADE,
+  CONSTRAINT "chk_budget_amount" CHECK ((amount > 0))
+);
+
+
+-- quanlychitieu.finance_groups definition
+
+CREATE TABLE "finance_groups" (
+  "group_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "group_name" varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "purpose" varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  "created_by" bigint unsigned NOT NULL,
+  "wallet_id" bigint unsigned DEFAULT NULL,
+  "status" enum('ACTIVE','CLOSED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("group_id"),
+  UNIQUE KEY "wallet_id" ("wallet_id"),
+  KEY "fk_group_creator" ("created_by"),
+  CONSTRAINT "fk_group_creator" FOREIGN KEY ("created_by") REFERENCES "users" ("user_id"),
+  CONSTRAINT "fk_group_wallet" FOREIGN KEY ("wallet_id") REFERENCES "wallets" ("wallet_id") ON DELETE SET NULL
+);
+
+
+-- quanlychitieu.group_members definition
+
+CREATE TABLE "group_members" (
+  "group_id" bigint unsigned NOT NULL,
+  "user_id" bigint unsigned NOT NULL,
+  "role" enum('OWNER','MANAGER','MEMBER') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'MEMBER',
+  "status" enum('INVITED','ACTIVE','DECLINED','LEFT') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'INVITED',
+  "invited_by" bigint unsigned DEFAULT NULL,
+  "joined_at" datetime DEFAULT NULL,
+  PRIMARY KEY ("group_id","user_id"),
+  KEY "fk_member_user" ("user_id"),
+  KEY "fk_member_inviter" ("invited_by"),
+  CONSTRAINT "fk_member_group" FOREIGN KEY ("group_id") REFERENCES "finance_groups" ("group_id") ON DELETE CASCADE,
+  CONSTRAINT "fk_member_inviter" FOREIGN KEY ("invited_by") REFERENCES "users" ("user_id") ON DELETE SET NULL,
+  CONSTRAINT "fk_member_user" FOREIGN KEY ("user_id") REFERENCES "users" ("user_id") ON DELETE CASCADE
+);
+
+
+-- quanlychitieu.reminders definition
+
+CREATE TABLE "reminders" (
+  "reminder_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "user_id" bigint unsigned NOT NULL,
+  "group_id" bigint unsigned DEFAULT NULL,
+  "title" varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "description" text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci,
+  "remind_at" datetime NOT NULL,
+  "repeat_type" enum('NONE','DAILY','WEEKLY','MONTHLY') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'NONE',
+  "status" enum('ACTIVE','COMPLETED','CANCELLED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'ACTIVE',
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("reminder_id"),
+  KEY "fk_reminder_user" ("user_id"),
+  KEY "fk_reminder_group" ("group_id"),
+  KEY "idx_reminder_time" ("remind_at","status"),
+  CONSTRAINT "fk_reminder_group" FOREIGN KEY ("group_id") REFERENCES "finance_groups" ("group_id") ON DELETE CASCADE,
+  CONSTRAINT "fk_reminder_user" FOREIGN KEY ("user_id") REFERENCES "users" ("user_id") ON DELETE CASCADE
+);
+
+
+-- quanlychitieu.transactions definition
+
+CREATE TABLE "transactions" (
+  "transaction_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "transaction_code" varchar(40) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "transaction_type" enum('INCOME','EXPENSE','DEPOSIT','WITHDRAW','TRANSFER','GROUP_CONTRIBUTION') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "status" enum('PROCESSING','SUCCESS','FAILED','CANCELLED','REVERSED') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'PROCESSING',
+  "source_wallet_id" bigint unsigned DEFAULT NULL,
+  "destination_wallet_id" bigint unsigned DEFAULT NULL,
+  "category_id" bigint unsigned DEFAULT NULL,
+  "created_by" bigint unsigned NOT NULL,
+  "amount" decimal(18,2) NOT NULL,
+  "description" varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  "transaction_time" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("transaction_id"),
+  UNIQUE KEY "transaction_code" ("transaction_code"),
+  KEY "fk_transaction_category" ("category_id"),
+  KEY "fk_transaction_user" ("created_by"),
+  KEY "idx_transaction_source_time" ("source_wallet_id","transaction_time"),
+  KEY "idx_transaction_destination_time" ("destination_wallet_id","transaction_time"),
+  KEY "idx_transaction_type_status" ("transaction_type","status"),
+  CONSTRAINT "fk_transaction_category" FOREIGN KEY ("category_id") REFERENCES "categories" ("category_id") ON DELETE SET NULL,
+  CONSTRAINT "fk_transaction_destination_wallet" FOREIGN KEY ("destination_wallet_id") REFERENCES "wallets" ("wallet_id"),
+  CONSTRAINT "fk_transaction_source_wallet" FOREIGN KEY ("source_wallet_id") REFERENCES "wallets" ("wallet_id"),
+  CONSTRAINT "fk_transaction_user" FOREIGN KEY ("created_by") REFERENCES "users" ("user_id"),
+  CONSTRAINT "chk_transaction_amount" CHECK ((amount > 0))
+);
+
+
+-- quanlychitieu.notifications definition
+
+CREATE TABLE "notifications" (
+  "notification_id" bigint unsigned NOT NULL AUTO_INCREMENT,
+  "user_id" bigint unsigned NOT NULL,
+  "notification_type" enum('TRANSACTION','FRIEND_REQUEST','GROUP','REMINDER','BUDGET') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "title" varchar(150) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "message" varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  "related_transaction_id" bigint unsigned DEFAULT NULL,
+  "is_read" tinyint(1) NOT NULL DEFAULT '0',
+  "created_at" datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("notification_id"),
+  KEY "fk_notification_transaction" ("related_transaction_id"),
+  KEY "idx_notification_user_read" ("user_id","is_read","created_at"),
+  CONSTRAINT "fk_notification_transaction" FOREIGN KEY ("related_transaction_id") REFERENCES "transactions" ("transaction_id") ON DELETE SET NULL,
+  CONSTRAINT "fk_notification_user" FOREIGN KEY ("user_id") REFERENCES "users" ("user_id") ON DELETE CASCADE
+);

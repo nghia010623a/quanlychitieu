@@ -65,4 +65,14 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     Optional<Category> findFirstByGroupIdIsNullAndCategoryTypeAndIsDefaultTrueOrderByCategoryIdAsc(
             CategoryType type
     );
+
+    @Query("""
+            SELECT c FROM Category c
+            WHERE c.categoryId = :categoryId
+              AND (c.isDefault = true OR c.user.userId = :userId)
+            """)
+    Optional<Category> findAccessibleCategoryById(
+            @Param("categoryId") Long categoryId,
+            @Param("userId") Long userId
+    );
 }

@@ -65,7 +65,7 @@ class AppDependencies {
     final apiClient = ApiClient(authSession: session);
     final authApi = AuthAPI(apiClient: apiClient);
     final authRepo = AuthRepo(api: authApi, authSession: session);
-    final budgetDataSource = MockBudgetRemoteDataSource();
+    final budgetDataSource = HttpBudgetRemoteDataSource(apiClient: apiClient);
     final walletDataSource = ApiWalletRemoteDataSource(apiClient: apiClient);
     final categoryDataSource = ApiCategoryRemoteDataSource(
       apiClient: apiClient,

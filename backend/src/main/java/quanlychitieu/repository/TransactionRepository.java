@@ -1,6 +1,8 @@
 package quanlychitieu.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import quanlychitieu.entity.Category;
 import quanlychitieu.entity.Transaction;
 import quanlychitieu.enums.TransactionStatus;
+import quanlychitieu.enums.TransactionType;
 
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
@@ -60,4 +63,48 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     @Modifying
     @Query("UPDATE Transaction t SET t.category = NULL WHERE t.category.categoryId = :oldCategoryId")
     int clearCategory(@Param("oldCategoryId") Long oldCategoryId);
+
+    @Query("""
+            SELECT COALESCE(SUM(t.amount), 0)
+            FROM Transaction t
+            WHERE t.createdBy.userId = :userId
+              AND t.sourceWallet.walletId IN :walletIds
+              AND (:categoryId IS NULL OR t.category.categoryId = :categoryId)
+              AND t.transactionType = :transactionType
+              AND t.status = :status
+              AND t.transactionTime >= :startTime
+              AND t.transactionTime <= :endTime
+            """)
+    BigDecimal sumBudgetSpentByWalletIds(
+            @Param("userId") Long userId,
+            @Param("walletIds") Collection<Long> walletIds,
+            @Param("categoryId") Long categoryId,
+            @Param("transactionType") TransactionType transactionType,
+            @Param("status") TransactionStatus status,
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime
+    );
+
+    @Query("""
+            SELECT t
+            FROM Transaction t
+            LEFT JOIN FETCH t.sourceWallet w
+            WHERE t.createdBy.userId = :userId
+              AND t.sourceWallet.walletId IN :walletIds
+              AND (:categoryId IS NULL OR t.category.categoryId = :categoryId)
+              AND t.transactionType = :transactionType
+              AND t.status = :status
+              AND t.transactionTime >= :startTime
+              AND t.transactionTime <= :endTime
+            ORDER BY t.transactionTime DESC
+            """)
+    List<Transaction> findBudgetTransactionsByWalletIds(
+            @Param("userId") Long userId,
+            @Param("walletIds") Collection<Long> walletIds,
+            @Param("categoryId") Long categoryId,
+            @Param("transactionType") TransactionType transactionType,
+            @Param("status") TransactionStatus status,
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime
+    );
 }
