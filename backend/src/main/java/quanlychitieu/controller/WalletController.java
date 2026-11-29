@@ -1,35 +1,75 @@
 package quanlychitieu.controller;
 
-import java.util.List;
+import java.util.Map;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import lombok.RequiredArgsConstructor;
-import quanlychitieu.dto.WalletOptionDto;
-import quanlychitieu.entity.User;
-import quanlychitieu.enums.WalletStatus;
-import quanlychitieu.service.CurrentUserResolver;
+import quanlychitieu.dto.WalletDtos.CreateWalletRequest;
+import quanlychitieu.dto.WalletDtos.UpdateWalletRequest;
+import quanlychitieu.dto.WalletDtos.WalletDetailResponse;
+import quanlychitieu.dto.WalletDtos.WalletDto;
+import quanlychitieu.dto.WalletDtos.WalletListResponse;
+import quanlychitieu.enums.TransactionType;
+import quanlychitieu.security.SecurityUtils;
 import quanlychitieu.service.WalletService;
 
 @RestController
 @RequestMapping("/api/wallets")
-@RequiredArgsConstructor
 public class WalletController {
 
     private final WalletService walletService;
-    private final CurrentUserResolver currentUserResolver;
+
+    public WalletController(WalletService walletService) {
+        this.walletService = walletService;
+    }
 
     @GetMapping
-    public ResponseEntity<List<WalletOptionDto>> getWallets(
-            @RequestParam(required = false) Long userId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
-            @RequestParam(required = false) WalletStatus status) {
-        User user = currentUserResolver.resolveUser(userId, headerUserId);
-        return ResponseEntity.ok(walletService.getWallets(user.getUserId(), status));
+    public ResponseEntity<WalletListResponse> getWallets() {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        return ResponseEntity.ok(walletService.getWallets(userId));
+    }
+
+    @GetMapping("/{walletId}")
+    public ResponseEntity<WalletDetailResponse> getWalletDetail(
+            @PathVariable Long walletId,
+            @RequestParam(required = false) TransactionType type,
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Integer year
+    ) {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        return ResponseEntity.ok(walletService.getWalletDetail(userId, walletId, type, month, year));
+    }
+
+    @PostMapping
+    public ResponseEntity<WalletDto> createWallet(@RequestBody CreateWalletRequest request) {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(walletService.createWallet(userId, request));
+    }
+
+    @PutMapping("/{walletId}")
+    public ResponseEntity<WalletDto> updateWallet(
+            @PathVariable Long walletId,
+            @RequestBody UpdateWalletRequest request
+    ) {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        return ResponseEntity.ok(walletService.updateWallet(userId, walletId, request));
+    }
+
+    @DeleteMapping("/{walletId}")
+    public ResponseEntity<Map<String, String>> deleteWallet(@PathVariable Long walletId) {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        walletService.deleteWallet(userId, walletId);
+        return ResponseEntity.ok(Map.of("message", "Đã xóa ví thành công"));
     }
 }

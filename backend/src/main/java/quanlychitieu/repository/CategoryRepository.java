@@ -16,13 +16,55 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     @Query("""
             SELECT c FROM Category c
-            WHERE c.categoryType = :categoryType
+            WHERE c.groupId IS NULL
               AND (c.isDefault = true OR c.user.userId = :userId)
             ORDER BY c.isDefault DESC, c.categoryId ASC
             """)
-    List<Category> findAvailableCategories(
+    List<Category> findVisibleForUser(@Param("userId") Long userId);
+
+    @Query("""
+            SELECT c FROM Category c
+            WHERE c.groupId IS NULL
+              AND c.categoryType = :type
+              AND (c.isDefault = true OR c.user.userId = :userId)
+            ORDER BY c.isDefault DESC, c.categoryId ASC
+            """)
+    List<Category> findVisibleForUserByType(
             @Param("userId") Long userId,
-            @Param("categoryType") CategoryType categoryType);
+            @Param("type") CategoryType type
+    );
+
+    @Query("""
+            SELECT COUNT(c) > 0 FROM Category c
+            WHERE c.groupId IS NULL
+              AND c.categoryType = :type
+              AND LOWER(TRIM(c.categoryName)) = LOWER(TRIM(:name))
+              AND (c.isDefault = true OR c.user.userId = :userId)
+              AND (:excludeId IS NULL OR c.categoryId <> :excludeId)
+            """)
+    boolean existsDuplicateName(
+            @Param("userId") Long userId,
+            @Param("name") String name,
+            @Param("type") CategoryType type,
+            @Param("excludeId") Long excludeId
+    );
+
+    @Query("""
+            SELECT c FROM Category c
+            WHERE c.groupId IS NULL
+              AND c.categoryType = :type
+              AND c.isDefault = true
+              AND LOWER(c.categoryName) LIKE LOWER(CONCAT('%', :namePart, '%'))
+            ORDER BY c.categoryId ASC
+            """)
+    List<Category> findDefaultFallback(
+            @Param("type") CategoryType type,
+            @Param("namePart") String namePart
+    );
+
+    Optional<Category> findFirstByGroupIdIsNullAndCategoryTypeAndIsDefaultTrueOrderByCategoryIdAsc(
+            CategoryType type
+    );
 
     @Query("""
             SELECT c FROM Category c
@@ -31,5 +73,6 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
             """)
     Optional<Category> findAccessibleCategoryById(
             @Param("categoryId") Long categoryId,
-            @Param("userId") Long userId);
+            @Param("userId") Long userId
+    );
 }

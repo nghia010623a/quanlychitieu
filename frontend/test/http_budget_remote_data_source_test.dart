@@ -9,12 +9,17 @@ import 'package:flutter_ng/core/storage/auth_session.dart';
 import 'package:flutter_ng/features/budgets/budgets.dart';
 
 void main() {
-  tearDown(() {
-    AuthSession.instance.clear();
-  });
-
-  test('HttpBudgetRemoteDataSource maps categories, wallets, periods, budgets, and CRUD', () async {
-    AuthSession.instance.setUserId(7);
+  test('HttpBudgetRemoteDataSource maps categories, wallets, periods, budgets, progress, and CRUD with JWT', () async {
+    final session = AuthSession.isolated();
+    session.saveFromAuthResponse({
+      'accessToken': 'test-jwt-token',
+      'tokenType': 'Bearer',
+      'user': {
+        'userId': 7,
+        'nickname': 'demo',
+        'fullName': 'Demo User',
+      },
+    });
 
     final recordedRequests = <http.Request>[];
     final mockClient = MockClient((request) async {
@@ -38,15 +43,19 @@ void main() {
 
       if (request.method == 'GET' && path == '/api/wallets') {
         return http.Response(
-          jsonEncode([
-            {
-              'walletId': 2,
-              'walletName': 'Ví tiền mặt',
-              'balance': 1200000,
-              'currency': 'VND',
-              'walletType': 'PERSONAL',
-            },
-          ]),
+          jsonEncode({
+            'totalBalance': 1200000,
+            'currency': 'VND',
+            'wallets': [
+              {
+                'walletId': 2,
+                'walletName': 'Ví tiền mặt',
+                'balance': 1200000,
+                'currency': 'VND',
+                'walletType': 'PERSONAL',
+              },
+            ],
+          }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
@@ -216,8 +225,9 @@ void main() {
     });
 
     final apiClient = ApiClient(
-      client: mockClient,
-      baseUrl: 'http://localhost:8080/api',
+      authSession: session,
+      httpClient: mockClient,
+      baseUrl: 'http://localhost:8080',
     );
     final dataSource = HttpBudgetRemoteDataSource(apiClient: apiClient);
 
@@ -275,16 +285,22 @@ void main() {
     await dataSource.deleteBudget('12');
 
     for (final req in recordedRequests) {
-      expect(req.headers['X-User-Id'], '7');
+      expect(req.headers['Authorization'], 'Bearer test-jwt-token');
     }
   });
 
   test('ApiClient surfaces backend error message cleanly', () async {
+    final session = AuthSession.isolated();
+    session.saveFromAuthResponse({
+      'accessToken': 'test-jwt-token',
+      'tokenType': 'Bearer',
+    });
+
     final mockClient = MockClient((request) async {
       return http.Response(
         jsonEncode({
           'status': 400,
-          'error': 'Bad Request',
+          'error': 'BAD_REQUEST',
           'message': 'Hạn mức ngân sách phải lớn hơn 0',
         }),
         400,
@@ -293,12 +309,13 @@ void main() {
     });
 
     final apiClient = ApiClient(
-      client: mockClient,
-      baseUrl: 'http://localhost:8080/api',
+      authSession: session,
+      httpClient: mockClient,
+      baseUrl: 'http://localhost:8080',
     );
 
     expect(
-      () => apiClient.post('/budgets', body: {'amount': 0}),
+      () => apiClient.post('/api/budgets', body: {'amount': 0}),
       throwsA(
         isA<ApiException>()
             .having((e) => e.statusCode, 'statusCode', 400)

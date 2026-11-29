@@ -1,67 +1,78 @@
-
-import 'dart:convert';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:http/http.dart' as http;
-
-import '../../../../core/config/app_config.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../../core/storage/auth_session.dart';
 
 class AuthAPI {
-  final http.Client client;
+  AuthAPI({ApiClient? apiClient})
+    : apiClient = apiClient ?? ApiClient(authSession: AuthSession.instance);
 
-  AuthAPI({http.Client? client})
-      : client = client ?? http.Client();
-
-  String get _baseUrl {
-    final apiBase = AppConfig.apiBaseUrl;
-    if (apiBase.isNotEmpty) {
-      return '$apiBase/auth';
-    }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8080/api/auth';
-    }
-    return 'http://localhost:8080/api/auth';
-  }
+  final ApiClient apiClient;
 
   Future<Map<String, dynamic>> login({
     required String identifier,
     required String password,
+    String deviceName = 'Keepoo Flutter',
   }) async {
-    final uri = Uri.parse('$_baseUrl/login');
-
-    final response = await client.post(
-      uri,
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: jsonEncode({
+    final decoded = await apiClient.post(
+      '/api/auth/login',
+      requiresAuth: false,
+      body: {
+        'identifier': identifier,
         'email': identifier,
         'nickname': identifier,
+        'password': password,
         'passwordHash': password,
-      }),
+        'deviceName': deviceName,
+      },
     );
 
-    final decoded = response.body.isNotEmpty
-        ? jsonDecode(utf8.decode(response.bodyBytes))
-        : <String, dynamic>{};
-
-    if (response.statusCode >= 200 &&
-        response.statusCode < 300) {
-      if (decoded is Map<String, dynamic>) {
-        return decoded;
-      }
-
-      throw Exception(
-        'Dữ liệu user trả về không đúng định dạng JSON Object',
-      );
-    } else {
-      final errorMessage = decoded is Map<String, dynamic>
-          ? (decoded['message'] ??
-          decoded['error'] ??
-          'Đăng nhập thất bại (${response.statusCode})')
-          : 'Đăng nhập thất bại (${response.statusCode})';
-
-      throw Exception(errorMessage);
+    if (decoded is Map<String, dynamic>) {
+      return decoded;
     }
+    throw const ApiException(
+      statusCode: 500,
+      message: 'Dữ liệu đăng nhập trả về không đúng định dạng JSON Object',
+    );
+  }
+
+  Future<Map<String, dynamic>> refreshToken(String refreshToken) async {
+    final decoded = await apiClient.post(
+      '/api/auth/refresh',
+      requiresAuth: false,
+      body: {'refreshToken': refreshToken},
+    );
+
+    if (decoded is Map<String, dynamic>) {
+      return decoded;
+    }
+    throw const ApiException(
+      statusCode: 401,
+      message: 'Phản hồi làm mới token không hợp lệ',
+    );
+  }
+
+  Future<void> logout(String? refreshToken) async {
+    await apiClient.post(
+      '/api/auth/logout',
+      requiresAuth: false,
+      body: {
+        if (refreshToken != null && refreshToken.isNotEmpty)
+          'refreshToken': refreshToken,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> getCurrentUser() async {
+    final decoded = await apiClient.get(
+      '/api/auth/me',
+      requiresAuth: true,
+    );
+
+    if (decoded is Map<String, dynamic>) {
+      return decoded;
+    }
+    throw const ApiException(
+      statusCode: 500,
+      message: 'Dữ liệu người dùng không đúng định dạng JSON Object',
+    );
   }
 }

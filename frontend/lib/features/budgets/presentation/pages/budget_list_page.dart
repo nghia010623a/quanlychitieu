@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../core/widgets/app_bottom_sheet.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_category_icon.dart';
@@ -132,36 +133,27 @@ class _BudgetListPageState extends State<BudgetListPage> {
 
   Future<void> _openPeriodFilterPicker() async {
     if (_periodFilters.isEmpty) return;
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    final picked = await showAppBottomSheet<String>(
+      context,
+      title: 'Chọn kỳ hiển thị',
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      child: Builder(
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final period in _periodFilters)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(period.label, style: AppTypography.bodySemiBold),
+                trailing: period.id == _selectedPeriodId
+                    ? const Icon(Icons.check_rounded, color: Color(0xFF3699ED))
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(period.id),
+              ),
+          ],
+        ),
       ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Chọn kỳ hiển thị', style: AppTypography.title),
-                const SizedBox(height: AppSpacing.md),
-                for (final period in _periodFilters)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(period.label, style: AppTypography.bodySemiBold),
-                    trailing: period.id == _selectedPeriodId
-                        ? const Icon(Icons.check_rounded, color: Color(0xFF3699ED))
-                        : null,
-                    onTap: () => Navigator.of(sheetContext).pop(period.id),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
     );
 
     if (picked != null && picked != _selectedPeriodId) {
@@ -171,48 +163,39 @@ class _BudgetListPageState extends State<BudgetListPage> {
   }
 
   Future<void> _openWalletFilterPicker() async {
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Lọc theo ví', style: AppTypography.title),
-                const SizedBox(height: AppSpacing.md),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('Tất cả ví', style: AppTypography.bodySemiBold),
-                  trailing: _selectedWalletId == null
-                      ? const Icon(Icons.check_rounded, color: Color(0xFF3699ED))
-                      : null,
-                  onTap: () => Navigator.of(sheetContext).pop('ALL'),
-                ),
-                for (final wallet in _wallets)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(wallet.name, style: AppTypography.bodySemiBold),
-                    subtitle: Text(
-                      CurrencyFormatter.formatVnd(wallet.balance),
-                      style: AppTypography.caption,
-                    ),
-                    trailing: _selectedWalletId == wallet.id
-                        ? const Icon(Icons.check_rounded, color: Color(0xFF3699ED))
-                        : null,
-                    onTap: () => Navigator.of(sheetContext).pop(wallet.id),
-                  ),
-              ],
+    final picked = await showAppBottomSheet<String>(
+      context,
+      title: 'Lọc theo ví',
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      child: Builder(
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Tất cả ví', style: AppTypography.bodySemiBold),
+              trailing: _selectedWalletId == null
+                  ? const Icon(Icons.check_rounded, color: Color(0xFF3699ED))
+                  : null,
+              onTap: () => Navigator.of(sheetContext).pop('ALL'),
             ),
-          ),
-        );
-      },
+            for (final wallet in _wallets)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(wallet.name, style: AppTypography.bodySemiBold),
+                subtitle: Text(
+                  CurrencyFormatter.formatVnd(wallet.balance),
+                  style: AppTypography.caption,
+                ),
+                trailing: _selectedWalletId == wallet.id
+                    ? const Icon(Icons.check_rounded, color: Color(0xFF3699ED))
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(wallet.id),
+              ),
+          ],
+        ),
+      ),
     );
 
     if (picked == null) return;

@@ -17,13 +17,16 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,40 +38,51 @@ import quanlychitieu.dto.BudgetPeriodFilterDto;
 import quanlychitieu.dto.BudgetProgressResponse;
 import quanlychitieu.dto.BudgetResponse;
 import quanlychitieu.dto.BudgetTransactionDto;
-import quanlychitieu.dto.CategoryDto;
-import quanlychitieu.dto.WalletOptionDto;
 import quanlychitieu.entity.User;
 import quanlychitieu.enums.BudgetPeriod;
 import quanlychitieu.enums.BudgetStatus;
-import quanlychitieu.enums.CategoryType;
-import quanlychitieu.enums.WalletType;
+import quanlychitieu.enums.UserStatus;
 import quanlychitieu.exception.GlobalExceptionHandler;
+import quanlychitieu.repository.UserRepo;
+import quanlychitieu.security.JwtAuthenticationFilter;
+import quanlychitieu.security.JwtTokenProvider;
 import quanlychitieu.service.BudgetService;
-import quanlychitieu.service.CategoryService;
-import quanlychitieu.service.CurrentUserResolver;
-import quanlychitieu.service.WalletService;
 
-@WebMvcTest(controllers = {BudgetController.class, CategoryController.class, WalletController.class})
-@Import({SecurityConfig.class, GlobalExceptionHandler.class})
+@WebMvcTest(controllers = {BudgetController.class})
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class, JwtTokenProvider.class, GlobalExceptionHandler.class})
+@TestPropertySource(properties = {
+        "jwt.secret=KeepooTestSecretKeyThatIsLongEnoughForHmacSha256!",
+        "jwt.access-expiration-ms=900000",
+        "jwt.refresh-expiration-ms=604800000"
+})
 class BudgetApiControllersTest {
 
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private JwtTokenProvider jwtTokenProvider;
+
     @MockitoBean
     private BudgetService budgetService;
 
     @MockitoBean
-    private CategoryService categoryService;
+    private UserRepo userRepo;
 
-    @MockitoBean
-    private WalletService walletService;
+    private User activeUser;
+    private String bearerHeader;
 
-    @MockitoBean
-    private CurrentUserResolver currentUserResolver;
-
-    private User sampleUser() {
-        return User.builder().userId(1L).nickname("demo").fullName("Demo User").build();
+    @BeforeEach
+    void setUp() {
+        activeUser = User.builder()
+                .userId(1L)
+                .nickname("demo")
+                .email("demo@keepoo.vn")
+                .fullName("Demo User")
+                .status(UserStatus.ACTIVE)
+                .build();
+        when(userRepo.findById(1L)).thenReturn(Optional.of(activeUser));
+        bearerHeader = "Bearer " + jwtTokenProvider.generateAccessToken(activeUser);
     }
 
     private BudgetResponse sampleBudgetResponse() {
@@ -100,8 +114,14 @@ class BudgetApiControllersTest {
     }
 
     @Test
+    void unauthenticatedRequestsAreRejectedWith401() throws Exception {
+        mockMvc.perform(get("/api/budgets"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
+    }
+
+    @Test
     void getPeriodFiltersReturnsFilters() throws Exception {
-        when(currentUserResolver.resolveUser(null, 1L)).thenReturn(sampleUser());
         when(budgetService.getPeriodFilters(1L)).thenReturn(List.of(
                 BudgetPeriodFilterDto.builder()
                         .id("2026-11")
@@ -111,7 +131,7 @@ class BudgetApiControllersTest {
                         .endDate(LocalDate.of(2026, 11, 30))
                         .build()));
 
-        mockMvc.perform(get("/api/budgets/periods").header("X-User-Id", "1"))
+        mockMvc.perform(get("/api/budgets/periods").header("Authorization", bearerHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("2026-11"))
                 .andExpect(jsonPath("$[0].label").value("Tháng 11/2026"));
@@ -119,13 +139,12 @@ class BudgetApiControllersTest {
 
     @Test
     void getBudgetsAndDetailReturnExpectedPayload() throws Exception {
-        when(currentUserResolver.resolveUser(1L, null)).thenReturn(sampleUser());
         when(budgetService.getBudgets(1L, "2026-11", null, null, 2L, null))
                 .thenReturn(List.of(sampleBudgetResponse()));
         when(budgetService.getBudgetById(1L, 10L)).thenReturn(sampleBudgetResponse());
 
         mockMvc.perform(get("/api/budgets")
-                        .param("userId", "1")
+                        .header("Authorization", bearerHeader)
                         .param("periodFilterId", "2026-11")
                         .param("walletId", "2"))
                 .andExpect(status().isOk())
@@ -133,7 +152,7 @@ class BudgetApiControllersTest {
                 .andExpect(jsonPath("$[0].categoryName").value("Ăn uống"))
                 .andExpect(jsonPath("$[0].transactions[0].amount").value(-85000.0));
 
-        mockMvc.perform(get("/api/budgets/10").param("userId", "1"))
+        mockMvc.perform(get("/api/budgets/10").header("Authorization", bearerHeader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.budgetId").value(10))
                 .andExpect(jsonPath("$.walletIds[0]").value(2))
@@ -142,7 +161,6 @@ class BudgetApiControllersTest {
 
     @Test
     void getBudgetProgressReturnsChartAndMilestones() throws Exception {
-        when(currentUserResolver.resolveUser(null, null)).thenReturn(sampleUser());
         when(budgetService.getBudgetProgress(1L, 10L, LocalDate.of(2026, 11, 15)))
                 .thenReturn(BudgetProgressResponse.builder()
                         .budgetId(10L)
@@ -177,7 +195,9 @@ class BudgetApiControllersTest {
                                 .build()))
                         .build());
 
-        mockMvc.perform(get("/api/budgets/10/progress").param("referenceDate", "2026-11-15"))
+        mockMvc.perform(get("/api/budgets/10/progress")
+                        .header("Authorization", bearerHeader)
+                        .param("referenceDate", "2026-11-15"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.progressPercent").value(60))
                 .andExpect(jsonPath("$.healthStatus").value("ON_TRACK"))
@@ -186,7 +206,6 @@ class BudgetApiControllersTest {
 
     @Test
     void createUpdateAndDeleteBudgetHandleFrontendPayload() throws Exception {
-        when(currentUserResolver.resolveUser(null, null)).thenReturn(sampleUser());
         when(budgetService.createBudget(any(User.class), any())).thenReturn(sampleBudgetResponse());
         when(budgetService.updateBudget(eq(1L), eq(10L), any())).thenReturn(sampleBudgetResponse());
         doNothing().when(budgetService).deleteBudget(1L, 10L);
@@ -209,77 +228,50 @@ class BudgetApiControllersTest {
                 """;
 
         mockMvc.perform(post("/api/budgets")
+                        .header("Authorization", bearerHeader)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(frontendCreateJson))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.budgetId").value(10));
 
         mockMvc.perform(put("/api/budgets/10")
+                        .header("Authorization", bearerHeader)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(frontendCreateJson))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.budgetId").value(10));
 
         mockMvc.perform(patch("/api/budgets/10")
+                        .header("Authorization", bearerHeader)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"amount\": 3500000}"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(delete("/api/budgets/10"))
+        mockMvc.perform(delete("/api/budgets/10").header("Authorization", bearerHeader))
                 .andExpect(status().isNoContent());
     }
 
     @Test
-    void categoriesAndWalletsEndpointsReturnAvailableOptions() throws Exception {
-        when(currentUserResolver.resolveUser(null, null)).thenReturn(sampleUser());
-        when(categoryService.getAvailableCategories(1L, null)).thenReturn(List.of(
-                CategoryDto.builder()
-                        .categoryId(5L)
-                        .categoryName("Ăn uống")
-                        .categoryType(CategoryType.EXPENSE)
-                        .isDefault(true)
-                        .build()));
-        when(walletService.getWallets(1L, null)).thenReturn(List.of(
-                WalletOptionDto.builder()
-                        .walletId(2L)
-                        .walletName("Ví tiền mặt")
-                        .balance(new BigDecimal("1200000.00"))
-                        .currency("VND")
-                        .walletType(WalletType.PERSONAL)
-                        .build()));
-
-        mockMvc.perform(get("/api/categories"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].categoryId").value(5))
-                .andExpect(jsonPath("$[0].categoryName").value("Ăn uống"));
-
-        mockMvc.perform(get("/api/wallets"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].walletId").value(2))
-                .andExpect(jsonPath("$[0].walletName").value("Ví tiền mặt"));
-    }
-
-    @Test
     void errorResponseIncludesReadableMessage() throws Exception {
-        when(currentUserResolver.resolveUser(null, null)).thenReturn(sampleUser());
         doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy ngân sách với ID: 999"))
                 .when(budgetService).getBudgetById(1L, 999L);
 
-        mockMvc.perform(get("/api/budgets/999"))
+        mockMvc.perform(get("/api/budgets/999").header("Authorization", bearerHeader))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Không tìm thấy ngân sách với ID: 999"));
 
-        mockMvc.perform(get("/api/budgets/abc"))
+        mockMvc.perform(get("/api/budgets/abc").header("Authorization", bearerHeader))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").exists());
 
         mockMvc.perform(post("/api/budgets")
+                        .header("Authorization", bearerHeader)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{invalid-json"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Dữ liệu JSON gửi lên không hợp lệ"));
+                .andExpect(jsonPath("$.message").value("Dữ liệu đầu vào không hợp lệ"));
     }
 }

@@ -8,9 +8,12 @@ import '../../../../core/utils/app_date_time.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/app_category_icon.dart';
+import '../../../../core/widgets/app_choice_chip.dart';
 import '../../../../core/widgets/app_page_bar.dart';
 import '../../../../core/widgets/app_segmented_tabs.dart';
 import '../../../../core/widgets/app_state_view.dart';
+import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/app_toggle.dart';
 import '../../domain/entities/budget.dart';
 import '../../domain/repositories/budget_repository.dart';
@@ -353,11 +356,19 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
           runSpacing: AppSpacing.xs,
           children: _categories.map((category) {
             final selected = category.id == _selectedCategory.id;
-            return _SelectablePill(
+            return AppChoiceChip(
               label: category.name,
               selected: selected,
               height: 44,
-              horizontalPadding: AppSpacing.lg,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              selectedTextStyle: AppTypography.button.copyWith(
+                fontSize: 14,
+                color: AppColors.navy,
+              ),
+              unselectedTextStyle: AppTypography.bodySemiBold.copyWith(
+                fontSize: 14,
+                color: AppColors.navy,
+              ),
               onTap: () => setState(() => _selectedCategory = category),
             );
           }).toList(),
@@ -365,37 +376,18 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
         const SizedBox(height: AppSpacing.lg),
         Text('Hạn mức chi tiêu', style: AppTypography.bodySemiBold),
         const SizedBox(height: AppSpacing.xs),
-        Container(
-          height: 48,
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: AppRadii.cardBorder,
-            boxShadow: AppShadows.control,
-          ),
-          child: TextField(
-            controller: _amountController,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              VndInputFormatter(),
-            ],
-            style: AppTypography.body,
-            cursorColor: AppColors.primary,
-            decoration: InputDecoration(
-              hintText: 'Ví dụ: 3.000.000 ₫',
-              hintStyle: AppTypography.body.copyWith(
-                color: AppColors.placeholder,
-              ),
-              suffixText: _amountController.text.isEmpty ? null : '₫',
-              suffixStyle: AppTypography.bodyMedium.copyWith(
-                color: AppColors.slate,
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: 12,
-              ),
-              border: InputBorder.none,
-            ),
+        AppTextField(
+          controller: _amountController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            VndInputFormatter(),
+          ],
+          hintText: 'Ví dụ: 3.000.000 ₫',
+          suffixText: _amountController.text.isEmpty ? null : '₫',
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: 12,
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -429,10 +421,20 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
           children: [
             for (var i = 0; i < _alertOptions.length; i++) ...[
               Expanded(
-                child: _SelectablePill(
+                child: AppChoiceChip(
                   label: '${_alertOptions[i]}%',
                   selected: _alertPercent == _alertOptions[i],
                   height: 40,
+                  padding: EdgeInsets.zero,
+                  centered: true,
+                  selectedTextStyle: AppTypography.button.copyWith(
+                    fontSize: 13,
+                    color: AppColors.navy,
+                  ),
+                  unselectedTextStyle: AppTypography.bodySemiBold.copyWith(
+                    fontSize: 13,
+                    color: AppColors.slate,
+                  ),
                   onTap: () =>
                       setState(() => _alertPercent = _alertOptions[i]),
                 ),
@@ -447,19 +449,10 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
           padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
           child: Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primarySurface,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.repeat_rounded,
-                  size: 18,
-                  color: Color(0xFF3699ED),
-                ),
+              AppCategoryIcon(
+                icon: Icons.repeat_rounded,
+                size: 36,
+                borderRadius: BorderRadius.circular(10),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -491,23 +484,10 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
       return Row(
         children: [
           Expanded(
-            child: Material(
-              color: AppColors.shoppingSurface,
-              borderRadius: AppRadii.pillBorder,
-              child: InkWell(
-                onTap: _confirmDelete,
-                borderRadius: AppRadii.pillBorder,
-                child: Container(
-                  height: 56,
-                  alignment: Alignment.center,
-                  child: Text(
-                    'Xóa ngân sách',
-                    style: AppTypography.button.copyWith(
-                      color: AppColors.danger,
-                    ),
-                  ),
-                ),
-              ),
+            child: AppButton(
+              label: 'Xóa ngân sách',
+              variant: AppButtonVariant.dangerSoft,
+              onPressed: _confirmDelete,
             ),
           ),
           const SizedBox(width: AppSpacing.lg),
@@ -548,59 +528,6 @@ class _BudgetFormPageState extends State<BudgetFormPage> {
   }
 }
 
-class _SelectablePill extends StatelessWidget {
-  const _SelectablePill({
-    required this.label,
-    required this.selected,
-    required this.height,
-    required this.onTap,
-    this.horizontalPadding = 0,
-  });
-
-  final String label;
-  final bool selected;
-  final double height;
-  final double horizontalPadding;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.primary : AppColors.white,
-      borderRadius: AppRadii.pillBorder,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadii.pillBorder,
-        child: Container(
-          height: height,
-          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-          decoration: BoxDecoration(
-            borderRadius: AppRadii.pillBorder,
-            boxShadow: AppShadows.control,
-          ),
-          alignment: horizontalPadding > 0 ? null : Alignment.center,
-          child: Center(
-            widthFactor: horizontalPadding > 0 ? 1 : null,
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: (selected
-                      ? AppTypography.button
-                      : AppTypography.bodySemiBold)
-                  .copyWith(
-                fontSize: height < 44 ? 13 : 14,
-                color: selected || height >= 44
-                    ? AppColors.navy
-                    : AppColors.slate,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _PickerTile extends StatelessWidget {
   const _PickerTile({
     required this.icon,
@@ -621,15 +548,10 @@ class _PickerTile extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.primarySurface,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 18, color: const Color(0xFF3699ED)),
+          AppCategoryIcon(
+            icon: icon,
+            size: 36,
+            borderRadius: BorderRadius.circular(10),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(

@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,8 +23,11 @@ import quanlychitieu.dto.BudgetRequest;
 import quanlychitieu.dto.BudgetResponse;
 import quanlychitieu.entity.User;
 import quanlychitieu.enums.BudgetStatus;
+import quanlychitieu.enums.UserStatus;
+import quanlychitieu.exception.ApiException;
+import quanlychitieu.repository.UserRepo;
+import quanlychitieu.security.SecurityUtils;
 import quanlychitieu.service.BudgetService;
-import quanlychitieu.service.CurrentUserResolver;
 
 @RestController
 @RequestMapping("/api/budgets")
@@ -33,55 +35,48 @@ import quanlychitieu.service.CurrentUserResolver;
 public class BudgetController {
 
     private final BudgetService budgetService;
-    private final CurrentUserResolver currentUserResolver;
+    private final UserRepo userRepo;
 
     @GetMapping("/periods")
-    public ResponseEntity<List<BudgetPeriodFilterDto>> getPeriodFilters(
-            @RequestParam(required = false) Long userId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        User user = currentUserResolver.resolveUser(userId, headerUserId);
-        return ResponseEntity.ok(budgetService.getPeriodFilters(user.getUserId()));
+    public ResponseEntity<List<BudgetPeriodFilterDto>> getPeriodFilters() {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        return ResponseEntity.ok(budgetService.getPeriodFilters(userId));
     }
 
     @GetMapping
     public ResponseEntity<List<BudgetResponse>> getBudgets(
-            @RequestParam(required = false) Long userId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
             @RequestParam(required = false) String periodFilterId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false) Long walletId,
             @RequestParam(required = false) BudgetStatus status) {
-        User user = currentUserResolver.resolveUser(userId, headerUserId);
+        Long userId = SecurityUtils.requireCurrentUserId();
         return ResponseEntity.ok(
-                budgetService.getBudgets(user.getUserId(), periodFilterId, startDate, endDate, walletId, status));
+                budgetService.getBudgets(userId, periodFilterId, startDate, endDate, walletId, status));
     }
 
     @GetMapping("/{budgetId}")
-    public ResponseEntity<BudgetResponse> getBudgetById(
-            @PathVariable Long budgetId,
-            @RequestParam(required = false) Long userId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        User user = currentUserResolver.resolveUser(userId, headerUserId);
-        return ResponseEntity.ok(budgetService.getBudgetById(user.getUserId(), budgetId));
+    public ResponseEntity<BudgetResponse> getBudgetById(@PathVariable Long budgetId) {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        return ResponseEntity.ok(budgetService.getBudgetById(userId, budgetId));
     }
 
     @GetMapping("/{budgetId}/progress")
     public ResponseEntity<BudgetProgressResponse> getBudgetProgress(
             @PathVariable Long budgetId,
-            @RequestParam(required = false) Long userId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate) {
-        User user = currentUserResolver.resolveUser(userId, headerUserId);
-        return ResponseEntity.ok(budgetService.getBudgetProgress(user.getUserId(), budgetId, referenceDate));
+        Long userId = SecurityUtils.requireCurrentUserId();
+        return ResponseEntity.ok(budgetService.getBudgetProgress(userId, budgetId, referenceDate));
     }
 
     @PostMapping
-    public ResponseEntity<BudgetResponse> createBudget(
-            @RequestParam(required = false) Long userId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
-            @RequestBody BudgetRequest request) {
-        User user = currentUserResolver.resolveUser(userId, headerUserId);
+    public ResponseEntity<BudgetResponse> createBudget(@RequestBody BudgetRequest request) {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        User user = userRepo.findById(userId)
+                .orElseThrow(() -> ApiException.unauthorized("Không tìm thấy người dùng hợp lệ"));
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw ApiException.forbidden("Tài khoản người dùng hiện không hoạt động");
+        }
         BudgetResponse created = budgetService.createBudget(user, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
@@ -89,20 +84,15 @@ public class BudgetController {
     @RequestMapping(value = "/{budgetId}", method = {RequestMethod.PUT, RequestMethod.PATCH})
     public ResponseEntity<BudgetResponse> updateBudget(
             @PathVariable Long budgetId,
-            @RequestParam(required = false) Long userId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
             @RequestBody BudgetRequest request) {
-        User user = currentUserResolver.resolveUser(userId, headerUserId);
-        return ResponseEntity.ok(budgetService.updateBudget(user.getUserId(), budgetId, request));
+        Long userId = SecurityUtils.requireCurrentUserId();
+        return ResponseEntity.ok(budgetService.updateBudget(userId, budgetId, request));
     }
 
     @DeleteMapping("/{budgetId}")
-    public ResponseEntity<Void> deleteBudget(
-            @PathVariable Long budgetId,
-            @RequestParam(required = false) Long userId,
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId) {
-        User user = currentUserResolver.resolveUser(userId, headerUserId);
-        budgetService.deleteBudget(user.getUserId(), budgetId);
+    public ResponseEntity<Void> deleteBudget(@PathVariable Long budgetId) {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        budgetService.deleteBudget(userId, budgetId);
         return ResponseEntity.noContent().build();
     }
 }

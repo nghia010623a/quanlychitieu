@@ -1,30 +1,121 @@
 import '../../core/network/api_client.dart';
+import '../../core/storage/auth_session.dart';
+import '../../features/auth/data/datasources/AuthAPI.dart';
+import '../../features/auth/data/repositories/AuthRepo.dart';
 import '../../features/budgets/budgets.dart';
+import '../../features/transactions/transactions.dart';
+import '../../features/wallets/wallets.dart';
 
 /// Shared application dependency container.
 class AppDependencies {
-  AppDependencies._({required this.budgetRepository});
+  AppDependencies._({
+    required this.authSession,
+    required this.apiClient,
+    required this.authRepo,
+    required this.budgetRepository,
+    required this.walletRepository,
+    required this.categoryRepository,
+    required this.transactionRepository,
+    required this.isMock,
+  });
 
-  /// In-memory mock dependencies used by isolated widget tests.
   factory AppDependencies.mock() {
+    final authSession = AuthSession.isolated();
+    final apiClient = ApiClient(authSession: authSession);
+    final authApi = AuthAPI(apiClient: apiClient);
+    final authRepo = AuthRepo(api: authApi, authSession: authSession);
     final budgetDataSource = MockBudgetRemoteDataSource();
+    final walletDataSource = MockWalletRemoteDataSource();
+    final categoryDataSource = MockCategoryRemoteDataSource();
+    final transactionDataSource = MockTransactionRemoteDataSource(
+      syncHooks: MockTransactionSyncHooks(
+        getWalletBalance: walletDataSource.balanceOf,
+        getWalletName: walletDataSource.nameOf,
+        adjustWalletBalance: walletDataSource.adjustBalance,
+        getCategory: categoryDataSource.findByIdSync,
+        onTransactionCreated: (tx) =>
+            walletDataSource.upsertTransactionItem(_toWalletTxItem(tx)),
+        onTransactionUpdated: (tx) =>
+            walletDataSource.upsertTransactionItem(_toWalletTxItem(tx)),
+        onTransactionDeleted: walletDataSource.removeTransactionItem,
+      ),
+    );
     return AppDependencies._(
+      authSession: authSession,
+      apiClient: apiClient,
+      authRepo: authRepo,
       budgetRepository: BudgetRepositoryImpl(
         remoteDataSource: budgetDataSource,
       ),
+      walletRepository: WalletRepositoryImpl(
+        remoteDataSource: walletDataSource,
+      ),
+      categoryRepository: CategoryRepositoryImpl(
+        remoteDataSource: categoryDataSource,
+      ),
+      transactionRepository: TransactionRepositoryImpl(
+        remoteDataSource: transactionDataSource,
+      ),
+      isMock: true,
     );
   }
 
-  /// Live HTTP dependencies connected to the Spring Boot backend.
-  factory AppDependencies.remote({ApiClient? apiClient}) {
-    final client = apiClient ?? ApiClient();
-    final budgetDataSource = HttpBudgetRemoteDataSource(apiClient: client);
+  factory AppDependencies.remote({AuthSession? authSession}) {
+    final session = authSession ?? AuthSession.instance;
+    final apiClient = ApiClient(authSession: session);
+    final authApi = AuthAPI(apiClient: apiClient);
+    final authRepo = AuthRepo(api: authApi, authSession: session);
+    final budgetDataSource = HttpBudgetRemoteDataSource(apiClient: apiClient);
+    final walletDataSource = ApiWalletRemoteDataSource(apiClient: apiClient);
+    final categoryDataSource = ApiCategoryRemoteDataSource(
+      apiClient: apiClient,
+    );
+    final transactionDataSource = ApiTransactionRemoteDataSource(
+      apiClient: apiClient,
+    );
     return AppDependencies._(
+      authSession: session,
+      apiClient: apiClient,
+      authRepo: authRepo,
       budgetRepository: BudgetRepositoryImpl(
         remoteDataSource: budgetDataSource,
       ),
+      walletRepository: WalletRepositoryImpl(
+        remoteDataSource: walletDataSource,
+      ),
+      categoryRepository: CategoryRepositoryImpl(
+        remoteDataSource: categoryDataSource,
+      ),
+      transactionRepository: TransactionRepositoryImpl(
+        remoteDataSource: transactionDataSource,
+      ),
+      isMock: false,
     );
   }
 
+  final AuthSession authSession;
+  final ApiClient apiClient;
+  final AuthRepo authRepo;
   final BudgetRepository budgetRepository;
+  final WalletRepository walletRepository;
+  final CategoryRepository categoryRepository;
+  final TransactionRepository transactionRepository;
+  final bool isMock;
+
+  static WalletTransactionItem _toWalletTxItem(TransactionEntity tx) {
+    return WalletTransactionItem(
+      id: tx.id,
+      title: tx.title,
+      transactionType: tx.type.apiValue,
+      amount: tx.amount,
+      transactionTime: tx.transactionTime,
+      transactionCode: tx.transactionCode,
+      note: tx.note,
+      walletId: tx.walletId,
+      walletName: tx.walletName,
+      categoryId: tx.categoryId,
+      categoryName: tx.categoryName,
+      categoryType: tx.categoryType?.apiValue,
+    );
+  }
 }

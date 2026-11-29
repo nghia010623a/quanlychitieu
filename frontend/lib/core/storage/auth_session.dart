@@ -1,37 +1,121 @@
 import 'package:flutter/foundation.dart';
 
-/// In-memory session holder for the currently signed-in backend user.
+/// Authenticated user profile returned by `AuthDtos.UserSummaryDto` / `AuthResponse`.
+class AuthUser {
+  const AuthUser({
+    required this.userId,
+    required this.nickname,
+    required this.fullName,
+    this.email,
+    this.phone,
+    this.status,
+  });
+
+  final int userId;
+  final String nickname;
+  final String fullName;
+  final String? email;
+  final String? phone;
+  final String? status;
+
+  factory AuthUser.fromJson(Map<String, dynamic> json) {
+    final rawId = json['userId'];
+    final parsedId = rawId is int
+        ? rawId
+        : int.tryParse(rawId?.toString() ?? '') ?? 0;
+
+    return AuthUser(
+      userId: parsedId,
+      nickname: (json['nickname'] ?? '').toString(),
+      fullName: (json['fullName'] ?? '').toString(),
+      email: json['email']?.toString(),
+      phone: json['phone']?.toString(),
+      status: json['status']?.toString(),
+    );
+  }
+}
+
+/// Single shared session holder for JWT `accessToken`, `refreshToken`, and `AuthUser`.
 class AuthSession extends ChangeNotifier {
   AuthSession._();
 
+  /// Shared global instance so screens constructed without explicit DI still share the same JWT session.
   static final AuthSession instance = AuthSession._();
 
-  int? _userId;
-  String? _nickname;
-  String? _fullName;
+  /// Creates an isolated session instance (useful for tests).
+  factory AuthSession.isolated() => AuthSession._();
 
-  int? get userId => _userId;
-  String? get nickname => _nickname;
-  String? get fullName => _fullName;
-  bool get isLoggedIn => _userId != null;
+  String? _accessToken;
+  String? _refreshToken;
+  String _tokenType = 'Bearer';
+  DateTime? _expiresAt;
+  AuthUser? _currentUser;
 
-  void setFromUserJson(Map<String, dynamic> userJson) {
-    final rawId = userJson['userId'];
-    _userId = rawId is num ? rawId.toInt() : int.tryParse(rawId?.toString() ?? '');
-    _nickname = userJson['nickname'] as String?;
-    _fullName = userJson['fullName'] as String?;
+  String? get accessToken => _accessToken;
+  String? get refreshToken => _refreshToken;
+  String get tokenType => _tokenType;
+  DateTime? get expiresAt => _expiresAt;
+  AuthUser? get currentUser => _currentUser;
+  int? get userId => _currentUser?.userId;
+
+  bool get isAuthenticated =>
+      _accessToken != null && _accessToken!.trim().isNotEmpty;
+
+  bool get isAccessTokenExpired {
+    final expiry = _expiresAt;
+    if (expiry == null) return false;
+    return DateTime.now().isAfter(expiry);
+  }
+
+  /// Stores tokens and user info from backend `AuthDtos.AuthResponse`.
+  void saveFromAuthResponse(Map<String, dynamic> json) {
+    final token = json['accessToken']?.toString().trim();
+    if (token == null || token.isEmpty) {
+      throw const FormatException('Phản hồi đăng nhập thiếu accessToken');
+    }
+
+    _accessToken = token;
+    final nextRefresh = json['refreshToken']?.toString().trim();
+    if (nextRefresh != null && nextRefresh.isNotEmpty) {
+      _refreshToken = nextRefresh;
+    }
+
+    final rawType = json['tokenType']?.toString().trim();
+    _tokenType = (rawType != null && rawType.isNotEmpty) ? rawType : 'Bearer';
+
+    final expiresInRaw = json['expiresIn'];
+    final expiresInSeconds = expiresInRaw is int
+        ? expiresInRaw
+        : int.tryParse(expiresInRaw?.toString() ?? '');
+    if (expiresInSeconds != null && expiresInSeconds > 0) {
+      _expiresAt = DateTime.now().add(Duration(seconds: expiresInSeconds));
+    } else {
+      _expiresAt = null;
+    }
+
+    final nestedUser = json['user'];
+    if (nestedUser is Map<String, dynamic>) {
+      _currentUser = AuthUser.fromJson(nestedUser);
+    } else if (json['userId'] != null) {
+      _currentUser = AuthUser.fromJson(json);
+    }
+
     notifyListeners();
   }
 
-  void setUserId(int? userId) {
-    _userId = userId;
+  /// Updates the current user profile from `GET /api/auth/me`.
+  void updateUser(Map<String, dynamic> json) {
+    _currentUser = AuthUser.fromJson(json);
     notifyListeners();
   }
 
+  /// Clears all JWT tokens and user data on logout or expired session.
   void clear() {
-    _userId = null;
-    _nickname = null;
-    _fullName = null;
+    _accessToken = null;
+    _refreshToken = null;
+    _tokenType = 'Bearer';
+    _expiresAt = null;
+    _currentUser = null;
     notifyListeners();
   }
 }

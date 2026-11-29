@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
-import '../../../../core/storage/auth_session.dart';
+import '../../../../app/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
-// Kiểm tra lại tên file AuthRepoImp.dart của bạn nếu IDE báo đỏ dòng import này nhé
-import '../../data/datasources/AuthAPI.dart';
 import '../../data/repositories/AuthRepo.dart';
 
 class loginWidget extends StatefulWidget {
-  const loginWidget({super.key});
+  const loginWidget({
+    this.authRepo,
+    this.onLoginSuccess,
+    super.key,
+  });
+
+  final AuthRepo? authRepo;
+  final VoidCallback? onLoginSuccess;
 
   @override
   State<loginWidget> createState() => _loginWidgetState();
@@ -23,7 +28,7 @@ class _loginWidgetState extends State<loginWidget> {
   @override
   void initState() {
     super.initState();
-    _authRepo = AuthRepo();
+    _authRepo = widget.authRepo ?? AuthRepo();
   }
 
   @override
@@ -52,11 +57,10 @@ class _loginWidgetState extends State<loginWidget> {
     setState(() => _isLoading = true);
 
     try {
-      final result = await _authRepo.login(
+      await _authRepo.login(
         nickname: identifier,
         password: password,
       );
-      AuthSession.instance.setFromUserJson(result);
 
       if (!mounted) return;
 
@@ -64,8 +68,11 @@ class _loginWidgetState extends State<loginWidget> {
         const SnackBar(content: Text('Đăng nhập thành công!')),
       );
 
-      // TODO: Lưu token/user từ `result` vào auth_session.dart rồi chuyển trang chính
-      // Navigator.pushReplacementNamed(context, '/home');
+      if (widget.onLoginSuccess != null) {
+        widget.onLoginSuccess!();
+      } else {
+        Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

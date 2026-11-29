@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
@@ -12,6 +13,16 @@ class AppTextField extends StatelessWidget {
     this.errorText,
     this.keyboardType,
     this.textInputAction,
+    this.inputFormatters,
+    this.suffixText,
+    this.suffixStyle,
+    this.prefixIcon,
+    this.suffixIcon,
+    this.obscureText = false,
+    this.height = 48,
+    this.borderRadius,
+    this.contentPadding =
+        const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
     this.onChanged,
     this.onSubmitted,
     this.enabled = true,
@@ -24,6 +35,15 @@ class AppTextField extends StatelessWidget {
   final String? errorText;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final List<TextInputFormatter>? inputFormatters;
+  final String? suffixText;
+  final TextStyle? suffixStyle;
+  final Widget? prefixIcon;
+  final Widget? suffixIcon;
+  final bool obscureText;
+  final double height;
+  final BorderRadius? borderRadius;
+  final EdgeInsetsGeometry contentPadding;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final bool enabled;
@@ -36,10 +56,10 @@ class AppTextField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          height: 48,
+          height: height,
           decoration: BoxDecoration(
             color: AppColors.white,
-            borderRadius: AppRadii.cardBorder,
+            borderRadius: borderRadius ?? AppRadii.cardBorder,
             border: hasError
                 ? Border.all(color: AppColors.danger, width: 1.5)
                 : null,
@@ -49,8 +69,10 @@ class AppTextField extends StatelessWidget {
             controller: controller,
             focusNode: focusNode,
             enabled: enabled,
+            obscureText: obscureText,
             keyboardType: keyboardType,
             textInputAction: textInputAction,
+            inputFormatters: inputFormatters,
             onChanged: onChanged,
             onSubmitted: onSubmitted,
             style: AppTypography.body,
@@ -60,8 +82,14 @@ class AppTextField extends StatelessWidget {
               hintStyle: AppTypography.body.copyWith(
                 color: AppColors.placeholder,
               ),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              prefixIcon: prefixIcon,
+              suffixIcon: suffixIcon,
+              suffixText: suffixText,
+              suffixStyle: suffixStyle ??
+                  AppTypography.bodyMedium.copyWith(
+                    color: AppColors.slate,
+                  ),
+              contentPadding: contentPadding,
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,

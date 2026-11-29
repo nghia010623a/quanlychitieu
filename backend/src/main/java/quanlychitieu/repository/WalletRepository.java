@@ -10,28 +10,18 @@ import org.springframework.stereotype.Repository;
 
 import quanlychitieu.entity.Wallet;
 import quanlychitieu.enums.WalletStatus;
+import quanlychitieu.enums.WalletType;
 
 @Repository
 public interface WalletRepository extends JpaRepository<Wallet, Long> {
 
-    List<Wallet> findByUserUserIdAndStatusOrderByWalletIdAsc(Long userId, WalletStatus status);
+    List<Wallet> findByUserUserIdAndWalletTypeAndStatusOrderByCreatedAtAsc(
+            Long userId,
+            WalletType walletType,
+            WalletStatus status
+    );
 
-    @Query("""
-            SELECT w FROM Wallet w
-            WHERE w.status = :status
-              AND (
-                w.user.userId = :userId
-                OR w.groupId IN (
-                    SELECT gm.group.groupId FROM GroupMember gm
-                    WHERE gm.user.userId = :userId
-                      AND gm.status = quanlychitieu.enums.GroupMemberStatus.ACTIVE
-                )
-              )
-            ORDER BY w.walletId ASC
-            """)
-    List<Wallet> findAccessibleWallets(
-            @Param("userId") Long userId,
-            @Param("status") WalletStatus status);
+    Optional<Wallet> findByWalletIdAndStatus(Long walletId, WalletStatus status);
 
     @Query("""
             SELECT w FROM Wallet w
@@ -49,5 +39,6 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
     Optional<Wallet> findAccessibleWalletById(
             @Param("walletId") Long walletId,
             @Param("userId") Long userId,
-            @Param("status") WalletStatus status);
+            @Param("status") WalletStatus status
+    );
 }

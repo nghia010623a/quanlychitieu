@@ -21,23 +21,40 @@ class KeepooApp extends StatefulWidget {
 }
 
 class _KeepooAppState extends State<KeepooApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final AppDependencies _dependencies;
 
   @override
   void initState() {
     super.initState();
     _dependencies = widget.dependencies ?? AppDependencies.remote();
+    _dependencies.apiClient.setAuthCallbacks(
+      onUnauthorized: _handleUnauthorized,
+    );
+  }
+
+  void _handleUnauthorized() {
+    if (_dependencies.isMock) return;
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) return;
+    navigator.pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final startRoute =
+        (!_dependencies.isMock && !_dependencies.authSession.isAuthenticated)
+        ? AppRoutes.login
+        : AppRoutes.home;
+
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'Keepoo',
       locale: widget.useDevicePreview ? DevicePreview.locale(context) : null,
       builder: widget.useDevicePreview ? DevicePreview.appBuilder : null,
       theme: AppTheme.light,
-      initialRoute: AppRoutes.home,
+      initialRoute: startRoute,
       onGenerateRoute: (settings) =>
           AppRoutes.onGenerateRoute(settings, _dependencies),
     );

@@ -4,7 +4,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
 
-enum AppButtonVariant { primary, secondary, disabled, danger }
+enum AppButtonVariant { primary, secondary, disabled, danger, dangerSoft }
 
 enum AppSmallButtonVariant { primary, secondary, sent, danger }
 
@@ -35,6 +35,7 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.secondary => AppColors.white,
       AppButtonVariant.disabled => AppColors.disabledSurface,
       AppButtonVariant.danger => AppColors.danger,
+      AppButtonVariant.dangerSoft => AppColors.shoppingSurface,
     };
   }
 
@@ -42,6 +43,7 @@ class AppButton extends StatelessWidget {
     return switch (variant) {
       AppButtonVariant.disabled => AppColors.disabledText,
       AppButtonVariant.danger => AppColors.white,
+      AppButtonVariant.dangerSoft => AppColors.danger,
       _ => AppColors.navy,
     };
   }

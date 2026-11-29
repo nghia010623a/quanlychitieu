@@ -18,7 +18,7 @@ class HttpBudgetRemoteDataSource implements BudgetRemoteDataSource {
   @override
   Future<List<BudgetCategory>> fetchCategories() async {
     final decoded = await apiClient.get(
-      '/categories',
+      '/api/categories',
       queryParameters: const {'type': 'EXPENSE'},
     );
     final list = _asJsonMapList(decoded);
@@ -31,14 +31,19 @@ class HttpBudgetRemoteDataSource implements BudgetRemoteDataSource {
 
   @override
   Future<List<BudgetWalletOption>> fetchWallets() async {
-    final decoded = await apiClient.get('/wallets');
-    final list = _asJsonMapList(decoded);
+    final decoded = await apiClient.get('/api/wallets');
+    // `origin/main` WalletController returns WalletListResponse `{ totalBalance, currency, wallets: [...] }`.
+    final dynamic rawList =
+        decoded is Map<String, dynamic> && decoded['wallets'] is List
+            ? decoded['wallets']
+            : decoded;
+    final list = _asJsonMapList(rawList);
     return list.map(_mapWallet).toList();
   }
 
   @override
   Future<List<BudgetPeriodFilterOption>> fetchPeriodFilters() async {
-    final decoded = await apiClient.get('/budgets/periods');
+    final decoded = await apiClient.get('/api/budgets/periods');
     final list = _asJsonMapList(decoded);
     return list.map(_mapPeriodFilter).toList();
   }
@@ -50,7 +55,7 @@ class HttpBudgetRemoteDataSource implements BudgetRemoteDataSource {
   }) async {
     final categoriesById = await _ensureCategoryCache();
     final decoded = await apiClient.get(
-      '/budgets',
+      '/api/budgets',
       queryParameters: {
         'periodFilterId': periodFilterId,
         'walletId': walletId,
@@ -73,7 +78,7 @@ class HttpBudgetRemoteDataSource implements BudgetRemoteDataSource {
   Future<BudgetModel?> fetchBudgetById(String budgetId) async {
     final categoriesById = await _ensureCategoryCache();
     try {
-      final decoded = await apiClient.get('/budgets/$budgetId');
+      final decoded = await apiClient.get('/api/budgets/$budgetId');
       if (decoded is! Map<String, dynamic>) {
         return null;
       }
@@ -93,7 +98,7 @@ class HttpBudgetRemoteDataSource implements BudgetRemoteDataSource {
   @override
   Future<BudgetProgressData?> fetchBudgetProgress(String budgetId) async {
     try {
-      final decoded = await apiClient.get('/budgets/$budgetId/progress');
+      final decoded = await apiClient.get('/api/budgets/$budgetId/progress');
       if (decoded is! Map<String, dynamic>) {
         return null;
       }
@@ -176,9 +181,10 @@ class HttpBudgetRemoteDataSource implements BudgetRemoteDataSource {
     ).toJson()
       ..remove('budgetId');
 
-    final decoded = await apiClient.post('/budgets', body: payload);
+    final decoded = await apiClient.post('/api/budgets', body: payload);
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException(
+        statusCode: 500,
         message: 'Phản hồi tạo ngân sách từ máy chủ không hợp lệ',
       );
     }
@@ -193,11 +199,12 @@ class HttpBudgetRemoteDataSource implements BudgetRemoteDataSource {
   Future<BudgetModel> updateBudget(BudgetEntity budget) async {
     final model = BudgetModel.fromEntity(budget);
     final decoded = await apiClient.put(
-      '/budgets/${budget.id}',
+      '/api/budgets/${budget.id}',
       body: model.toJson(),
     );
     if (decoded is! Map<String, dynamic>) {
       throw const ApiException(
+        statusCode: 500,
         message: 'Phản hồi cập nhật ngân sách từ máy chủ không hợp lệ',
       );
     }
@@ -209,8 +216,8 @@ class HttpBudgetRemoteDataSource implements BudgetRemoteDataSource {
   }
 
   @override
-  Future<void> deleteBudget(String budgetId) {
-    return apiClient.delete('/budgets/$budgetId');
+  Future<void> deleteBudget(String budgetId) async {
+    await apiClient.delete('/api/budgets/$budgetId');
   }
 
   Future<Map<String, BudgetCategory>> _ensureCategoryCache() async {
