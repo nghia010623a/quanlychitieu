@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/friend_remote_data_source.dart';
 import '../../data/models/friend_models.dart';
+import '../widgets/group_dialogs.dart';
+import '../widgets/group_member_avatar.dart';
+import '../widgets/group_top_bar.dart';
 import '../widgets/keepoo_background.dart';
 import 'add_friend_page.dart';
 import 'friend_requests_page.dart';
@@ -18,13 +22,7 @@ class FriendsPage extends StatefulWidget {
 class _FriendsPageState extends State<FriendsPage> {
   late final FriendRemoteDataSource _friendDataSource;
   final _searchCtrl = TextEditingController();
-
   late Future<List<dynamic>> _dataFuture;
-
-  static const Color _navyText = Color(0xFF182232);
-  static const Color _mutedText = Color(0xFF64748B);
-  static const Color _skyBlue = Color(0xFF8AB8EB);
-  static const Color _pillBg = Color(0xFFE8F1FC);
 
   @override
   void initState() {
@@ -72,126 +70,37 @@ class _FriendsPageState extends State<FriendsPage> {
     if (!mounted) return;
     final msg = error is ApiException ? error.message : 'Có lỗi xảy ra, vui lòng thử lại';
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: const Color(0xFFB8504A)),
+      SnackBar(content: Text(msg), backgroundColor: AppColors.danger),
     );
   }
 
-  void _confirmUnfriend(FriendUserModel friend) {
-    showDialog(
-      context: context,
-      barrierColor: const Color(0x66182232),
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.white,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFDF0F0),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(
-                  Icons.person_remove_outlined,
-                  color: Color(0xFFB8504A),
-                  size: 28,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Hủy kết bạn với ${friend.fullName}?',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: _navyText,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Hai bạn sẽ không còn thấy nhau trong danh sách bạn bè. Bạn vẫn có thể gửi lời mời lại sau.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: _mutedText,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFB8504A),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                  ),
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    try {
-                      await _friendDataSource.unfriend(friend.userId);
-                      _reloadAll();
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Đã hủy kết bạn với ${friend.fullName}')),
-                        );
-                      }
-                    } catch (e) {
-                      _showError(e);
-                    }
-                  },
-                  child: const Text(
-                    'Hủy kết bạn',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x0D1E293B),
-                      blurRadius: 12,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: _navyText,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                  ),
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text(
-                    'Không',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: _navyText,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+  Future<void> _confirmUnfriend(FriendUserModel friend) async {
+    final confirmed = await showUnfriendDialog(context, friendName: friend.fullName);
+    if (!confirmed) return;
+    try {
+      await _friendDataSource.unfriend(friend.userId);
+      _reloadAll();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Đã hủy kết bạn với ${friend.fullName}')),
+        );
+      }
+    } catch (e) {
+      _showError(e);
+    }
+  }
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0A1E293B),
+          blurRadius: 16,
+          offset: Offset(0, 4),
         ),
-      ),
+      ],
     );
   }
 
@@ -211,7 +120,7 @@ class _FriendsPageState extends State<FriendsPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(errMsg, style: const TextStyle(color: _mutedText)),
+                      Text(errMsg, style: const TextStyle(color: AppColors.muted)),
                       const SizedBox(height: 12),
                       ElevatedButton(onPressed: _reloadAll, child: const Text('Thử lại')),
                     ],
@@ -223,10 +132,12 @@ class _FriendsPageState extends State<FriendsPage> {
               final incoming = (snapshot.data?[1] as List<FriendRequestModel>?) ?? [];
               final keyword = _searchCtrl.text.trim().toLowerCase();
               final filteredFriends = allFriends
-                  .where((f) =>
-              f.fullName.toLowerCase().contains(keyword) ||
-                  f.phone.contains(keyword) ||
-                  f.nickname.toLowerCase().contains(keyword))
+                  .where(
+                    (f) =>
+                f.fullName.toLowerCase().contains(keyword) ||
+                    f.phone.contains(keyword) ||
+                    f.nickname.toLowerCase().contains(keyword),
+              )
                   .toList();
 
               final isLoading = snapshot.connectionState == ConnectionState.waiting;
@@ -234,29 +145,14 @@ class _FriendsPageState extends State<FriendsPage> {
 
               return Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-                    child: Row(
-                      children: [
-                        _squareIconButton(
-                          icon: Icons.arrow_back_rounded,
-                          onTap: () => Navigator.pop(context),
-                        ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Text(
-                            'Bạn bè',
-                            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: _navyText),
-                          ),
-                        ),
-                        _squareIconButton(
-                          icon: Icons.person_add_alt_outlined,
-                          onTap: _openAddFriendPage,
-                        ),
-                      ],
+                  GroupTopBar(
+                    title: 'Bạn bè',
+                    bottomPadding: 14,
+                    trailing: GroupSquareIconButton(
+                      icon: Icons.person_add_alt_outlined,
+                      onTap: _openAddFriendPage,
                     ),
                   ),
-
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: InkWell(
@@ -271,10 +167,14 @@ class _FriendsPageState extends State<FriendsPage> {
                               width: 40,
                               height: 40,
                               decoration: BoxDecoration(
-                                color: _pillBg,
+                                color: AppColors.primarySoft,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Icon(Icons.person_add_alt_1_outlined, color: _navyText, size: 20),
+                              child: const Icon(
+                                Icons.person_add_alt_1_outlined,
+                                color: AppColors.navy,
+                                size: 20,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -283,35 +183,45 @@ class _FriendsPageState extends State<FriendsPage> {
                                 children: [
                                   const Text(
                                     'Lời mời kết bạn',
-                                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: _navyText),
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
+                                    ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     incoming.isEmpty
                                         ? 'Chưa có lời mời nào'
                                         : '${incoming.length} lời mời đang chờ bạn',
-                                    style: const TextStyle(fontSize: 12.5, color: _mutedText),
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: AppColors.muted,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded, color: _mutedText, size: 22),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.muted,
+                              size: 22,
+                            ),
                           ],
                         ),
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 14),
-
                   Expanded(
                     child: isLoading
-                        ? const Center(child: CircularProgressIndicator(color: _skyBlue))
+                        ? const Center(
+                      child: CircularProgressIndicator(color: AppColors.primary),
+                    )
                         : !hasFriends
                         ? _buildEmptyState()
                         : _buildPopulatedState(allFriends.length, filteredFriends),
                   ),
-
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
                     child: SizedBox(
@@ -319,15 +229,19 @@ class _FriendsPageState extends State<FriendsPage> {
                       height: 50,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _skyBlue,
-                          foregroundColor: _navyText,
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.navy,
                           elevation: 0,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
                         ),
                         onPressed: _openAddFriendPage,
                         child: Text(
                           hasFriends ? 'Thêm bạn bè' : 'Tìm kiếm bạn bè',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _navyText),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.navy,
+                          ),
                         ),
                       ),
                     ),
@@ -351,18 +265,23 @@ class _FriendsPageState extends State<FriendsPage> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: 'Tìm trong danh sách bạn bè',
-              hintStyle: const TextStyle(color: _mutedText, fontSize: 14),
-              prefixIcon: const Icon(Icons.search_rounded, color: _mutedText, size: 20),
+              hintStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: AppColors.muted,
+                size: 20,
+              ),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: AppColors.white,
               contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide.none,
+              ),
             ),
           ),
         ),
-
         const SizedBox(height: 18),
-
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
@@ -370,18 +289,20 @@ class _FriendsPageState extends State<FriendsPage> {
             children: [
               const Text(
                 'Bạn bè',
-                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: _navyText),
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.navy,
+                ),
               ),
               Text(
                 '$totalCount người',
-                style: const TextStyle(fontSize: 13, color: _mutedText),
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
             ],
           ),
         ),
-
         const SizedBox(height: 10),
-
         Expanded(
           child: RefreshIndicator(
             onRefresh: () async => _reloadAll(),
@@ -396,7 +317,7 @@ class _FriendsPageState extends State<FriendsPage> {
                 child: const Text(
                   'Không tìm thấy bạn bè phù hợp',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: _mutedText, fontSize: 13.5),
+                  style: TextStyle(color: AppColors.muted, fontSize: 13.5),
                 ),
               )
                   : Container(
@@ -412,7 +333,7 @@ class _FriendsPageState extends State<FriendsPage> {
                           padding: const EdgeInsets.symmetric(vertical: 11),
                           child: Row(
                             children: [
-                              const Icon(Icons.person, size: 38, color: Color(0xFF262626)),
+                              GroupMemberAvatar(fullName: f.fullName, size: 42),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
@@ -423,13 +344,16 @@ class _FriendsPageState extends State<FriendsPage> {
                                       style: const TextStyle(
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w800,
-                                        color: _navyText,
+                                        color: AppColors.navy,
                                       ),
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
                                       f.phone.isNotEmpty ? f.phone : '@${f.nickname}',
-                                      style: const TextStyle(fontSize: 12.5, color: _mutedText),
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: AppColors.muted,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -437,20 +361,24 @@ class _FriendsPageState extends State<FriendsPage> {
                               MenuAnchor(
                                 alignmentOffset: const Offset(-128, 4),
                                 style: MenuStyle(
-                                  backgroundColor: WidgetStateProperty.all(Colors.white),
+                                  backgroundColor: WidgetStateProperty.all(AppColors.white),
                                   elevation: WidgetStateProperty.all(8),
-                                  shadowColor: WidgetStateProperty.all(const Color(0x1F182232)),
+                                  shadowColor:
+                                  WidgetStateProperty.all(const Color(0x1F182232)),
                                   padding: WidgetStateProperty.all(const EdgeInsets.all(6)),
                                   shape: WidgetStateProperty.all(
                                     RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(16),
-                                      side: const BorderSide(color: Color(0xFFF1F5F9), width: 1),
+                                      side: const BorderSide(
+                                        color: Color(0xFFF1F5F9),
+                                        width: 1,
+                                      ),
                                     ),
                                   ),
                                 ),
                                 menuChildren: [
                                   Material(
-                                    color: const Color(0xFFFDF0F0),
+                                    color: AppColors.shoppingSurface,
                                     borderRadius: BorderRadius.circular(12),
                                     child: InkWell(
                                       borderRadius: BorderRadius.circular(12),
@@ -460,13 +388,16 @@ class _FriendsPageState extends State<FriendsPage> {
                                         });
                                       },
                                       child: const Padding(
-                                        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 10,
+                                        ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Icon(
                                               Icons.person_remove_outlined,
-                                              color: Color(0xFFB8504A),
+                                              color: AppColors.danger,
                                               size: 18,
                                             ),
                                             SizedBox(width: 8),
@@ -475,7 +406,7 @@ class _FriendsPageState extends State<FriendsPage> {
                                               style: TextStyle(
                                                 fontSize: 13.5,
                                                 fontWeight: FontWeight.w700,
-                                                color: Color(0xFFB8504A),
+                                                color: AppColors.danger,
                                               ),
                                             ),
                                           ],
@@ -498,7 +429,7 @@ class _FriendsPageState extends State<FriendsPage> {
                                       padding: EdgeInsets.all(6),
                                       child: Icon(
                                         Icons.more_vert_rounded,
-                                        color: _mutedText,
+                                        color: AppColors.muted,
                                         size: 20,
                                       ),
                                     ),
@@ -531,47 +462,36 @@ class _FriendsPageState extends State<FriendsPage> {
               width: 72,
               height: 72,
               decoration: const BoxDecoration(
-                color: Colors.white,
+                color: AppColors.white,
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Color(0x0A1E293B), blurRadius: 16, offset: Offset(0, 4))],
+                boxShadow: [
+                  BoxShadow(color: Color(0x0A1E293B), blurRadius: 16, offset: Offset(0, 4)),
+                ],
               ),
-              child: const Icon(Icons.people_outline_rounded, size: 34, color: _skyBlue),
+              child: const Icon(
+                Icons.people_outline_rounded,
+                size: 34,
+                color: AppColors.primary,
+              ),
             ),
             const SizedBox(height: 16),
             const Text(
               'Chưa có bạn bè nào',
-              style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: _navyText),
+              style: TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy,
+              ),
             ),
             const SizedBox(height: 8),
             const Text(
               'Tìm bạn qua số điện thoại để cùng góp quỹ và chia sẻ chi tiêu.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: _mutedText, height: 1.4),
+              style: TextStyle(fontSize: 13, color: AppColors.muted, height: 1.4),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _squareIconButton({required IconData icon, required VoidCallback onTap}) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(color: const Color(0xFFE9F0FA), borderRadius: BorderRadius.circular(12)),
-        child: Icon(icon, color: _navyText, size: 20),
-      ),
-    );
-  }
-
-  BoxDecoration _cardDecoration() {
-    return BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      boxShadow: const [BoxShadow(color: Color(0x0A1E293B), blurRadius: 16, offset: Offset(0, 4))],
     );
   }
 }
