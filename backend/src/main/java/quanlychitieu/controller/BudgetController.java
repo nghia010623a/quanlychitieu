@@ -25,7 +25,7 @@ import quanlychitieu.entity.User;
 import quanlychitieu.enums.BudgetStatus;
 import quanlychitieu.enums.UserStatus;
 import quanlychitieu.exception.ApiException;
-import quanlychitieu.repository.UserRepo;
+import quanlychitieu.repository.UserRepository;
 import quanlychitieu.security.SecurityUtils;
 import quanlychitieu.service.BudgetService;
 
@@ -35,7 +35,7 @@ import quanlychitieu.service.BudgetService;
 public class BudgetController {
 
     private final BudgetService budgetService;
-    private final UserRepo userRepo;
+    private final UserRepository userRepo;
 
     @GetMapping("/periods")
     public ResponseEntity<List<BudgetPeriodFilterDto>> getPeriodFilters() {

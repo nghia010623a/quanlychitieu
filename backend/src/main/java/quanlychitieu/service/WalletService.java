@@ -25,7 +25,7 @@ import quanlychitieu.enums.WalletStatus;
 import quanlychitieu.enums.WalletType;
 import quanlychitieu.exception.ApiException;
 import quanlychitieu.repository.TransactionRepository;
-import quanlychitieu.repository.UserRepo;
+import quanlychitieu.repository.UserRepository;
 import quanlychitieu.repository.WalletRepository;
 
 @Service
@@ -35,12 +35,12 @@ public class WalletService {
 
     private final WalletRepository walletRepository;
     private final TransactionRepository transactionRepository;
-    private final UserRepo userRepo;
+    private final UserRepository userRepo;
 
     public WalletService(
             WalletRepository walletRepository,
             TransactionRepository transactionRepository,
-            UserRepo userRepo
+            UserRepository userRepo
     ) {
         this.walletRepository = walletRepository;
         this.transactionRepository = transactionRepository;

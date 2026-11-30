@@ -4,12 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
 import lombok.RequiredArgsConstructor;
 import quanlychitieu.dto.*;
 import quanlychitieu.entity.FinanceGroup;
@@ -26,23 +24,18 @@ import quanlychitieu.enums.TransactionType;
 import quanlychitieu.enums.WalletStatus;
 import quanlychitieu.enums.WalletType;
 import quanlychitieu.exception.ApiException;
-import quanlychitieu.repository.FinanceGroupRepo;
-import quanlychitieu.repository.FriendshipRepo;
-import quanlychitieu.repository.GroupMemberRepo;
-import quanlychitieu.repository.TransactionRepo;
-import quanlychitieu.repository.UserRepo;
-import quanlychitieu.repository.WalletRepo;
+import quanlychitieu.repository.*;
 
 @Service
 @RequiredArgsConstructor
 public class GroupService {
 
-    private final FinanceGroupRepo financeGroupRepo;
-    private final GroupMemberRepo groupMemberRepo;
-    private final WalletRepo walletRepo;
-    private final UserRepo userRepo;
-    private final FriendshipRepo friendshipRepo;
-    private final TransactionRepo transactionRepo;
+    private final FinanceGroupRepository financeGroupRepo;
+    private final GroupMemberRepository groupMemberRepo;
+    private final WalletRepository walletRepo;
+    private final UserRepository userRepo;
+    private final FriendshipRepository friendshipRepo;
+    private final TransactionRepository transactionRepo;
 
     @Transactional
     public GroupResponse createGroup(Long currentUserId, GroupCreateRequest request) {

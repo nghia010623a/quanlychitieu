@@ -2,12 +2,10 @@ package quanlychitieu.repository;
 
 import java.util.List;
 import java.util.Optional;
-
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-
 import quanlychitieu.entity.Wallet;
 import quanlychitieu.enums.WalletStatus;
 import quanlychitieu.enums.WalletType;
@@ -41,4 +39,6 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
             @Param("userId") Long userId,
             @Param("status") WalletStatus status
     );
+
+    List<Wallet> findByUserUserIdAndWalletTypeAndStatus(Long userId, WalletType walletType, WalletStatus walletStatus);
 }

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface FriendRequestRepo extends JpaRepository<FriendRequest, Long> {
+public interface FriendRequestRepository extends JpaRepository<FriendRequest, Long> {
     List<FriendRequest> findByReceiverUserIdAndStatusOrderByCreatedAtDesc(Long receiverId, FriendRequestStatus status);
     List<FriendRequest> findBySenderUserIdAndStatusOrderByCreatedAtDesc(Long senderId, FriendRequestStatus status);
     Optional<FriendRequest> findBySenderUserIdAndReceiverUserId(Long senderId, Long receiverId);
