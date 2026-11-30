@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../../../core/network/api_client.dart';
-import '../../../../core/storage/auth_session.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../data/datasources/friend_remote_data_source.dart';
 import '../../data/models/friend_models.dart';
+import '../widgets/group_member_avatar.dart';
+import '../widgets/group_top_bar.dart';
 import '../widgets/keepoo_background.dart';
 
 class _RecentSearchItem {
@@ -29,21 +30,29 @@ class _AddFriendPageState extends State<AddFriendPage> {
   Timer? _debounce;
 
   static final List<_RecentSearchItem> _recentSearches = [];
+  static const Color _successGreen = Color(0xFF159A62);
+  static const Color _successGreenSoft = Color(0xFFDDF5E9);
 
   FriendUserModel? _foundUser;
   bool _isSearching = false;
   bool _isSending = false;
   bool _showSuccessBanner = false;
 
-  static const Color _navyText = Color(0xFF182232);
-  static const Color _mutedText = Color(0xFF64748B);
-  static const Color _skyBlue = Color(0xFF8AB8EB);
-  static const Color _pillBg = Color(0xFFE8F1FC);
-  static const Color _disabledBtn = Color(0xFFC8D2DF);
-  static const Color _greenText = Color(0xFF2E8B57);
-  static const Color _greenBg = Color(0xFFE6F6EC);
-
   String get _normalizedQuery => _searchCtrl.text.replaceAll(RegExp(r'\s+'), '');
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0A1E293B),
+          blurRadius: 16,
+          offset: Offset(0, 4),
+        ),
+      ],
+    );
+  }
 
   @override
   void initState() {
@@ -135,7 +144,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
       if (!mounted) return;
       final msg = e is ApiException ? e.message : 'Không thể gửi lời mời kết bạn';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), backgroundColor: const Color(0xFFB8504A)),
+        SnackBar(content: Text(msg), backgroundColor: AppColors.danger),
       );
     } finally {
       if (mounted) setState(() => _isSending = false);
@@ -149,14 +158,6 @@ class _AddFriendPageState extends State<AddFriendPage> {
         setState(() => _showSuccessBanner = false);
       }
     });
-  }
-
-  void _copyInviteLink() {
-    final nickname = AuthSession.instance.currentUser?.nickname ?? 'keepoo';
-    Clipboard.setData(ClipboardData(text: 'https://keepoo.app/invite/$nickname'));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã sao chép liên kết mời bạn bè')),
-    );
   }
 
   @override
@@ -177,32 +178,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
             children: [
               Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                    child: Row(
-                      children: [
-                        InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => Navigator.pop(context),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE9F0FA),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Icon(Icons.arrow_back_rounded, color: _navyText, size: 20),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        const Text(
-                          'Thêm bạn bè',
-                          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: _navyText),
-                        ),
-                      ],
-                    ),
-                  ),
-
+                  const GroupTopBar(title: 'Thêm bạn bè'),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: TextField(
@@ -211,14 +187,30 @@ class _AddFriendPageState extends State<AddFriendPage> {
                       textInputAction: TextInputAction.search,
                       onChanged: _onSearchChanged,
                       onSubmitted: (v) => _performSearch(v.replaceAll(RegExp(r'\s+'), '')),
-                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: _navyText),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.navy,
+                      ),
                       decoration: InputDecoration(
                         hintText: 'Nhập số điện thoại để tìm bạn',
-                        hintStyle: const TextStyle(color: _mutedText, fontSize: 14, fontWeight: FontWeight.normal),
-                        prefixIcon: const Icon(Icons.search_rounded, color: _mutedText, size: 20),
+                        hintStyle: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 14,
+                          fontWeight: FontWeight.normal,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: AppColors.muted,
+                          size: 20,
+                        ),
                         suffixIcon: hasQuery
                             ? IconButton(
-                          icon: const Icon(Icons.close_rounded, color: _mutedText, size: 18),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: AppColors.muted,
+                            size: 18,
+                          ),
                           onPressed: () {
                             _searchCtrl.clear();
                             _onSearchChanged('');
@@ -226,7 +218,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
                         )
                             : null,
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: AppColors.white,
                         contentPadding: const EdgeInsets.symmetric(vertical: 14),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(18),
@@ -235,18 +227,17 @@ class _AddFriendPageState extends State<AddFriendPage> {
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 18),
-
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: hasQuery ? _buildSearchResultSection() : _buildDefaultDiscoverySection(),
+                      child: hasQuery
+                          ? _buildSearchResultSection()
+                          : _buildDefaultDiscoverySection(),
                     ),
                   ),
                 ],
               ),
-
               if (_showSuccessBanner)
                 Positioned(
                   left: 24,
@@ -255,7 +246,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                     decoration: BoxDecoration(
-                      color: _greenBg,
+                      color: _successGreenSoft,
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: const [
                         BoxShadow(color: Color(0x141E293B), blurRadius: 12, offset: Offset(0, 4)),
@@ -264,11 +255,15 @@ class _AddFriendPageState extends State<AddFriendPage> {
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.check_rounded, color: _greenText, size: 20),
+                        Icon(Icons.check_rounded, color: _successGreen, size: 20),
                         SizedBox(width: 8),
                         Text(
                           'Đã gửi lời mời kết bạn thành công',
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _greenText),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: _successGreen,
+                          ),
                         ),
                       ],
                     ),
@@ -288,7 +283,11 @@ class _AddFriendPageState extends State<AddFriendPage> {
         if (_recentSearches.isNotEmpty) ...[
           const Text(
             'Tìm gần đây',
-            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: _navyText),
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.navy,
+            ),
           ),
           const SizedBox(height: 10),
           Container(
@@ -309,8 +308,15 @@ class _AddFriendPageState extends State<AddFriendPage> {
                             Container(
                               width: 38,
                               height: 38,
-                              decoration: BoxDecoration(color: _pillBg, borderRadius: BorderRadius.circular(12)),
-                              child: const Icon(Icons.access_time_rounded, color: _mutedText, size: 19),
+                              decoration: BoxDecoration(
+                                color: AppColors.primarySoft,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.access_time_rounded,
+                                color: AppColors.muted,
+                                size: 19,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -319,17 +325,28 @@ class _AddFriendPageState extends State<AddFriendPage> {
                                 children: [
                                   Text(
                                     item.phone,
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _navyText),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
+                                    ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     item.subtitle,
-                                    style: const TextStyle(fontSize: 12, color: _mutedText),
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.muted,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded, color: _mutedText, size: 20),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: AppColors.muted,
+                              size: 20,
+                            ),
                           ],
                         ),
                       ),
@@ -341,50 +358,6 @@ class _AddFriendPageState extends State<AddFriendPage> {
           ),
           const SizedBox(height: 14),
         ],
-
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: _cardDecoration(),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: _pillBg, borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.link_rounded, color: _navyText, size: 20),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Mời bạn qua liên kết',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _navyText),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Chia sẻ lời mời ngoài ứng dụng',
-                      style: TextStyle(fontSize: 12, color: _mutedText),
-                    ),
-                  ],
-                ),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _skyBlue,
-                  foregroundColor: _navyText,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                ),
-                onPressed: _copyInviteLink,
-                child: const Text('Sao chép', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-        ),
-
         const SizedBox(height: 14),
         _buildPrivacyHint(),
         const SizedBox(height: 24),
@@ -396,7 +369,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
     if (_isSearching) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator(color: _skyBlue)),
+        child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
       );
     }
 
@@ -424,7 +397,11 @@ class _AddFriendPageState extends State<AddFriendPage> {
       children: [
         const Text(
           'Kết quả tìm kiếm',
-          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: _navyText),
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.navy,
+          ),
         ),
         const SizedBox(height: 12),
         if (_foundUser == null)
@@ -434,14 +411,14 @@ class _AddFriendPageState extends State<AddFriendPage> {
             decoration: _cardDecoration(),
             child: Column(
               children: [
-                const Icon(Icons.search_off_rounded, size: 36, color: _mutedText),
+                const Icon(Icons.search_off_rounded, size: 36, color: AppColors.muted),
                 const SizedBox(height: 8),
                 Text(
                   _normalizedQuery.length < 9
                       ? 'Nhập đầy đủ số điện thoại (ít nhất 9 số)'
                       : 'Không tìm thấy người dùng với số điện thoại này',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13.5, color: _mutedText),
+                  style: const TextStyle(fontSize: 13.5, color: AppColors.muted),
                 ),
               ],
             ),
@@ -454,7 +431,7 @@ class _AddFriendPageState extends State<AddFriendPage> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.person, size: 42, color: Color(0xFF262626)),
+                    GroupMemberAvatar(fullName: _foundUser!.fullName, size: 46),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -462,12 +439,16 @@ class _AddFriendPageState extends State<AddFriendPage> {
                         children: [
                           Text(
                             _foundUser!.fullName,
-                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: _navyText),
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.navy,
+                            ),
                           ),
                           const SizedBox(height: 3),
                           Text(
                             _foundUser!.phone,
-                            style: const TextStyle(fontSize: 13, color: _mutedText),
+                            style: const TextStyle(fontSize: 13, color: AppColors.muted),
                           ),
                         ],
                       ),
@@ -480,8 +461,9 @@ class _AddFriendPageState extends State<AddFriendPage> {
                   height: 46,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: !canSend ? _disabledBtn : _skyBlue,
-                      foregroundColor: !canSend ? _mutedText : _navyText,
+                      backgroundColor:
+                      !canSend ? AppColors.disabledSurface : AppColors.primary,
+                      foregroundColor: !canSend ? AppColors.muted : AppColors.navy,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(23)),
                     ),
@@ -490,14 +472,17 @@ class _AddFriendPageState extends State<AddFriendPage> {
                         ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: _navyText),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.navy,
+                      ),
                     )
                         : Text(
                       buttonText,
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
-                        color: !canSend ? _mutedText : _navyText,
+                        color: !canSend ? AppColors.muted : AppColors.navy,
                       ),
                     ),
                   ),
@@ -515,24 +500,14 @@ class _AddFriendPageState extends State<AddFriendPage> {
     return const Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.info_outline_rounded, size: 16, color: _mutedText),
+        Icon(Icons.info_outline_rounded, size: 16, color: AppColors.muted),
         SizedBox(width: 6),
         Expanded(
           child: Text(
             'Kết nối chỉ được tạo sau khi người nhận đồng ý.',
-            style: TextStyle(fontSize: 12, color: _mutedText),
+            style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
         ),
-      ],
-    );
-  }
-
-  BoxDecoration _cardDecoration() {
-    return BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      boxShadow: const [
-        BoxShadow(color: Color(0x0A1E293B), blurRadius: 16, offset: Offset(0, 4)),
       ],
     );
   }
