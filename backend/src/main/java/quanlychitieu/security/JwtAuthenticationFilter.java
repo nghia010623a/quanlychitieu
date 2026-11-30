@@ -17,7 +17,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import quanlychitieu.entity.User;
 import quanlychitieu.enums.UserStatus;
-import quanlychitieu.repository.UserRepo;
+import quanlychitieu.repository.UserRepository;
 
 /**
  * Validates Authorization Bearer JWT on incoming requests and populates SecurityContext.
@@ -28,9 +28,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtTokenProvider jwtTokenProvider;
-    private final UserRepo userRepo;
+    private final UserRepository userRepo;
 
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, UserRepo userRepo) {
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, UserRepository userRepo) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.userRepo = userRepo;
     }

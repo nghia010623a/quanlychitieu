@@ -107,4 +107,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime
     );
+
+    List<Transaction> findByDestinationWalletWalletIdAndTransactionTypeOrderByTransactionTimeDesc(
+            Long destinationWalletId, TransactionType transactionType
+    );
 }
