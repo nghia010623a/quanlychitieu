@@ -352,7 +352,9 @@ class _loginWidgetState extends State<loginWidget> {
                     alignment: Alignment.centerRight,
                     child: TextButton(
                       onPressed: () {
-                        // TODO: Điều hướng sang password_reset_page.dart
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Vui lòng đăng nhập để đổi mật khẩu. Nếu bạn quên mật khẩu, hãy liên hệ bộ phận hỗ trợ để khôi phục tài khoản.')),
+                        );
                       },
                       style: TextButton.styleFrom(
                         padding: EdgeInsets.zero,
@@ -463,9 +465,9 @@ class _loginWidgetState extends State<loginWidget> {
                       color: Colors.transparent,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        onTap: () {
-                          // TODO: Gọi google_sign_in_data_source.dart
-                        },
+                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Đăng nhập Google chưa được cấu hình cho ứng dụng này.')),
+                        ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -521,9 +523,7 @@ class _loginWidgetState extends State<loginWidget> {
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              // TODO: Điều hướng sang registration_page.dart
-                            },
+                            onTap: () => Navigator.of(context).pushNamed(AppRoutes.register),
                             child: const Padding(
                               padding: EdgeInsets.symmetric(
                                 horizontal: 14,

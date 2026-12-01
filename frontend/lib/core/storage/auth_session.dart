@@ -9,6 +9,7 @@ class AuthUser {
     this.email,
     this.phone,
     this.status,
+    this.createdAt,
   });
 
   final int userId;
@@ -17,6 +18,7 @@ class AuthUser {
   final String? email;
   final String? phone;
   final String? status;
+  final DateTime? createdAt;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     final rawId = json['userId'];
@@ -31,6 +33,7 @@ class AuthUser {
       email: json['email']?.toString(),
       phone: json['phone']?.toString(),
       status: json['status']?.toString(),
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
     );
   }
 }

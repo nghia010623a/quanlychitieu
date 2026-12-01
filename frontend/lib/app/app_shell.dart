@@ -1,19 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
-import '../core/theme/app_tokens.dart';
 import '../core/theme/app_typography.dart';
-import '../core/widgets/app_button.dart';
-import '../core/widgets/app_card.dart';
-import '../core/widgets/app_page_bar.dart';
-import '../core/widgets/app_state_view.dart';
 import '../features/auth/presentation/pages/login_page.dart';
+import '../features/auth/presentation/pages/profile_page.dart';
 import '../features/budgets/budgets.dart';
 import '../features/groups/groups.dart';
 import '../features/transactions/transactions.dart';
 import '../features/wallets/wallets.dart';
 import 'di/app_dependencies.dart';
-import 'router/app_routes.dart';
 
 /// Main BottomNavigationBar shell matching `project structure.md`:
 /// Tổng quan, Giao dịch, Ngân sách, Nhóm, Cá nhân.
@@ -30,7 +25,6 @@ class AppShell extends StatefulWidget {
   @override
   State<AppShell> createState() => _AppShellState();
 }
-
 class _AppShellState extends State<AppShell> {
   late int _currentIndex;
   final ValueNotifier<int> _dashboardRefresh = ValueNotifier<int>(0);
@@ -85,7 +79,7 @@ class _AppShellState extends State<AppShell> {
         showBackButton: false,
       ),
       widget.dependencies.authSession.isAuthenticated
-          ? _AuthenticatedAccountView(dependencies: widget.dependencies)
+          ? ProfileWidget(authRepo: widget.dependencies.authRepo)
           : loginWidget(authRepo: widget.dependencies.authRepo),
     ];
 
@@ -131,88 +125,6 @@ class _AppShellState extends State<AppShell> {
             label: 'Cá nhân',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _ModulePlaceholderPage extends StatelessWidget {
-  const _ModulePlaceholderPage({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: AppStateView.empty(
-        title: title,
-        subtitle: subtitle,
-        icon: icon,
-      ),
-    );
-  }
-}
-
-class _AuthenticatedAccountView extends StatelessWidget {
-  const _AuthenticatedAccountView({required this.dependencies});
-
-  final AppDependencies dependencies;
-
-  @override
-  Widget build(BuildContext context) {
-    final user = dependencies.authSession.currentUser;
-    return AppPageScaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.page),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const AppPageBar(title: 'Cá nhân', showBack: false),
-            const SizedBox(height: AppSpacing.lg),
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    user?.fullName.isNotEmpty == true
-                        ? user!.fullName
-                        : (user?.nickname ?? 'Người dùng Keepoo'),
-                    style: AppTypography.title,
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    '@${user?.nickname ?? ''}',
-                    style: AppTypography.caption,
-                  ),
-                  if (user?.email != null && user!.email!.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(user.email!, style: AppTypography.body),
-                  ],
-                ],
-              ),
-            ),
-            const Spacer(),
-            AppButton(
-              label: 'Đăng xuất',
-              variant: AppButtonVariant.danger,
-              onPressed: () async {
-                await dependencies.authRepo.logout();
-                if (!context.mounted) return;
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  AppRoutes.login,
-                      (route) => false,
-                );
-              },
-            ),
-          ],
-        ),
       ),
     );
   }

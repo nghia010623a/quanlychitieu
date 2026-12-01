@@ -75,4 +75,50 @@ class AuthAPI {
       message: 'Dữ liệu người dùng không đúng định dạng JSON Object',
     );
   }
+
+  Future<Map<String, dynamic>> register({
+    required String nickname,
+    required String password,
+    String? email,
+    String? fullName,
+  }) async {
+    final decoded = await apiClient.post(
+      '/api/auth/register',
+      requiresAuth: false,
+      body: {
+        'nickname': nickname,
+        'email': email,
+        'fullName': fullName ?? nickname,
+        'password': password,
+        'deviceName': 'Keepoo Flutter',
+      },
+    );
+    if (decoded is Map<String, dynamic>) return decoded;
+    throw const ApiException(statusCode: 500, message: 'Phản hồi đăng ký không hợp lệ');
+  }
+
+  Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final decoded = await apiClient.post(
+      '/api/auth/change-password',
+      body: {'currentPassword': currentPassword, 'newPassword': newPassword},
+    );
+    if (decoded is Map<String, dynamic>) return decoded;
+    throw const ApiException(statusCode: 500, message: 'Phản hồi đổi mật khẩu không hợp lệ');
+  }
+
+  Future<Map<String, dynamic>> updateProfile({
+    required String fullName,
+    String? email,
+    String? phone,
+  }) async {
+    final decoded = await apiClient.put(
+      '/api/auth/me',
+      body: {'fullName': fullName, 'email': email, 'phone': phone},
+    );
+    if (decoded is Map<String, dynamic>) return decoded;
+    throw const ApiException(statusCode: 500, message: 'Phản hồi hồ sơ không hợp lệ');
+  }
 }

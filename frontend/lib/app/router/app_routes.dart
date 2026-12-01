@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/auth/presentation/pages/registration_page.dart';
+import '../../features/auth/presentation/pages/profile_page.dart';
+import '../../features/auth/presentation/pages/password_reset_page.dart';
 import '../../features/budgets/budgets.dart';
 import '../../features/transactions/transactions.dart';
 import '../../features/wallets/wallets.dart';
@@ -39,6 +42,9 @@ class CategoryPickerRouteArgs {
 abstract final class AppRoutes {
   static const String home = '/';
   static const String login = '/login';
+  static const String register = '/register';
+  static const String profile = '/profile';
+  static const String changePassword = '/profile/change-password';
   static const String wallets = '/wallets';
   static const String walletDetail = '/wallets/detail';
   static const String walletForm = '/wallets/form';
@@ -58,6 +64,7 @@ abstract final class AppRoutes {
   ) {
     final requiresAuth = !dependencies.isMock &&
         settings.name != login &&
+        settings.name != register &&
         !dependencies.authSession.isAuthenticated;
 
     if (requiresAuth) {
@@ -71,6 +78,21 @@ abstract final class AppRoutes {
       case login:
         return MaterialPageRoute<void>(
           builder: (_) => loginWidget(authRepo: dependencies.authRepo),
+          settings: settings,
+        );
+      case register:
+        return MaterialPageRoute<void>(
+          builder: (_) => RegisterWidget(authRepo: dependencies.authRepo),
+          settings: settings,
+        );
+      case profile:
+        return MaterialPageRoute<void>(
+          builder: (_) => ProfileWidget(authRepo: dependencies.authRepo),
+          settings: settings,
+        );
+      case changePassword:
+        return MaterialPageRoute<void>(
+          builder: (_) => ChangePasswordWidget(authRepo: dependencies.authRepo),
           settings: settings,
         );
       case wallets:

@@ -31,18 +31,18 @@ abstract final class AppConfig {
       final uri = Uri.base;
       if ((uri.scheme == 'http' || uri.scheme == 'https') &&
           uri.host.isNotEmpty) {
-        return '${uri.scheme}://${uri.host}:8080';
+        return '${uri.scheme}://${uri.host}:8081';
       }
-      return 'http://localhost:8080';
+      return 'http://localhost:8081';
     }
 
     if (defaultTargetPlatform == TargetPlatform.android) {
       // Android emulator maps 10.0.2.2 to host machine localhost.
-      // For physical Android devices, pass --dart-define=API_BASE_URL=http://<LAN_IP>:8080.
-      return 'http://10.0.2.2:8080';
+      // For physical Android devices, pass --dart-define=API_BASE_URL=http://<LAN_IP>:8081.
+      return 'http://10.0.2.2:8081';
     }
 
-    return 'http://localhost:8080';
+    return 'http://localhost:8081';
   }
 
   static String get apiBaseUrl => '$baseUrl/api';

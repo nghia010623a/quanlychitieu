@@ -10,6 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import quanlychitieu.dto.AuthDtos.AuthResponse;
 import quanlychitieu.dto.AuthDtos.LoginRequest;
 import quanlychitieu.dto.AuthDtos.UserSummaryDto;
+import quanlychitieu.dto.AuthDtos.RegisterRequest;
+import quanlychitieu.dto.AuthDtos.ChangePasswordRequest;
+import quanlychitieu.dto.AuthDtos.UpdateProfileRequest;
 import quanlychitieu.entity.User;
 import quanlychitieu.entity.UserSession;
 import quanlychitieu.enums.UserStatus;
@@ -44,6 +47,7 @@ public class AuthService {
             throw ApiException.badRequest("Thiếu thông tin đăng nhập");
         }
         String identifier = request.resolveIdentifier();
+        if (identifier.contains("@")) identifier = identifier.toLowerCase();
         String rawPassword = request.resolvePassword();
 
         if (identifier.isEmpty() || rawPassword.isEmpty()) {
@@ -62,6 +66,56 @@ public class AuthService {
         }
 
         return issueTokensForUser(user, request.deviceName());
+    }
+
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        if (request == null) throw ApiException.badRequest("Thiếu thông tin đăng ký");
+        String nickname = request.nickname() == null ? "" : request.nickname().trim();
+        String email = request.email() == null || request.email().isBlank() ? null : request.email().trim().toLowerCase();
+        String password = request.password() == null ? "" : request.password();
+        String fullName = request.fullName() == null || request.fullName().isBlank()
+                ? nickname : request.fullName().trim();
+
+        if (!nickname.matches("[A-Za-z0-9_.-]{3,50}")) {
+            throw ApiException.badRequest("Tên đăng nhập cần từ 3 đến 50 ký tự, chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang");
+        }
+        if (email != null && !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw ApiException.badRequest("Email không hợp lệ");
+        }
+        if (password.length() < 8) throw ApiException.badRequest("Mật khẩu cần ít nhất 8 ký tự");
+        if (fullName.length() > 100) throw ApiException.badRequest("Họ tên tối đa 100 ký tự");
+        if (userRepo.findByNickname(nickname).isPresent()) throw ApiException.badRequest("Tên đăng nhập đã được sử dụng");
+        if (email != null && userRepo.findByEmail(email).isPresent()) throw ApiException.badRequest("Email đã được sử dụng");
+
+        User user = User.builder()
+                .nickname(nickname)
+                .email(email)
+                .fullName(fullName)
+                .passwordHash(passwordEncoder.encode(password))
+                .status(UserStatus.ACTIVE)
+                .build();
+        return issueTokensForUser(userRepo.save(user), request.deviceName());
+    }
+
+    @Transactional
+    public AuthResponse changePassword(Long userId, ChangePasswordRequest request) {
+        if (request == null || request.currentPassword() == null || request.newPassword() == null) {
+            throw ApiException.badRequest("Vui lòng nhập mật khẩu hiện tại và mật khẩu mới");
+        }
+        User user = userRepo.findById(userId).orElseThrow(() -> ApiException.unauthorized("Không tìm thấy người dùng"));
+        if (!isPasswordValid(request.currentPassword(), user.getPasswordHash())) {
+            throw ApiException.unauthorized("Mật khẩu hiện tại không chính xác");
+        }
+        if (request.newPassword().length() < 8) throw ApiException.badRequest("Mật khẩu mới cần ít nhất 8 ký tự");
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepo.save(user);
+        LocalDateTime now = LocalDateTime.now();
+        userSessionRepository.findAllByUser_UserIdAndRevokedAtIsNull(userId).forEach(session -> {
+            session.setRevokedAt(now);
+            userSessionRepository.save(session);
+        });
+        return issueTokensForUser(user, "Keepoo Flutter");
     }
 
     @Transactional
@@ -109,6 +163,28 @@ public class AuthService {
         User user = userRepo.findById(userId)
                 .orElseThrow(() -> ApiException.unauthorized("Không tìm thấy người dùng"));
         return UserSummaryDto.from(user);
+    }
+
+    @Transactional
+    public UserSummaryDto updateCurrentUser(Long userId, UpdateProfileRequest request) {
+        if (request == null) throw ApiException.badRequest("Thiếu thông tin hồ sơ");
+        User user = userRepo.findById(userId).orElseThrow(() -> ApiException.unauthorized("Không tìm thấy người dùng"));
+        String fullName = request.fullName() == null ? "" : request.fullName().trim();
+        String email = request.email() == null || request.email().isBlank() ? null : request.email().trim().toLowerCase();
+        String phone = request.phone() == null || request.phone().isBlank() ? null : request.phone().trim();
+        if (fullName.isEmpty() || fullName.length() > 100) throw ApiException.badRequest("Họ tên không hợp lệ");
+        if (email != null && !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) throw ApiException.badRequest("Email không hợp lệ");
+        if (phone != null && phone.length() > 20) throw ApiException.badRequest("Số điện thoại tối đa 20 ký tự");
+        if (email != null && userRepo.findByEmail(email).filter(other -> !other.getUserId().equals(userId)).isPresent()) {
+            throw ApiException.badRequest("Email đã được sử dụng");
+        }
+        if (phone != null && userRepo.findByPhone(phone).filter(other -> !other.getUserId().equals(userId)).isPresent()) {
+            throw ApiException.badRequest("Số điện thoại đã được sử dụng");
+        }
+        user.setFullName(fullName);
+        user.setEmail(email);
+        user.setPhone(phone);
+        return UserSummaryDto.from(userRepo.save(user));
     }
 
     private AuthResponse issueTokensForUser(User user, String deviceName) {

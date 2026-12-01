@@ -2,6 +2,7 @@ package quanlychitieu.dto;
 
 import quanlychitieu.entity.User;
 import quanlychitieu.enums.UserStatus;
+import java.time.LocalDateTime;
 
 public final class AuthDtos {
 
@@ -40,13 +41,29 @@ public final class AuthDtos {
     public record RefreshTokenRequest(String refreshToken) {
     }
 
+    public record RegisterRequest(
+            String nickname,
+            String email,
+            String fullName,
+            String password,
+            String deviceName
+    ) {
+    }
+
+    public record ChangePasswordRequest(String currentPassword, String newPassword) {
+    }
+
+    public record UpdateProfileRequest(String fullName, String email, String phone) {
+    }
+
     public record UserSummaryDto(
             Long userId,
             String nickname,
             String fullName,
             String email,
             String phone,
-            UserStatus status
+            UserStatus status,
+            LocalDateTime createdAt
     ) {
         public static UserSummaryDto from(User user) {
             return new UserSummaryDto(
@@ -55,7 +72,8 @@ public final class AuthDtos {
                     user.getFullName(),
                     user.getEmail(),
                     user.getPhone(),
-                    user.getStatus()
+                    user.getStatus(),
+                    user.getCreatedAt()
             );
         }
     }

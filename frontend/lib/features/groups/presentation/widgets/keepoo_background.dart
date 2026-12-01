@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_design_tokens.dart';
 
 class KeepooBackground extends StatelessWidget {
   final Widget child;
