@@ -16,6 +16,7 @@ import quanlychitieu.dto.AuthDtos.UpdateProfileRequest;
 import quanlychitieu.entity.User;
 import quanlychitieu.entity.UserSession;
 import quanlychitieu.enums.UserStatus;
+import quanlychitieu.enums.UserRole;
 import quanlychitieu.exception.ApiException;
 import quanlychitieu.repository.UserRepository;
 import quanlychitieu.repository.UserSessionRepository;
@@ -94,6 +95,7 @@ public class AuthService {
                 .fullName(fullName)
                 .passwordHash(passwordEncoder.encode(password))
                 .status(UserStatus.ACTIVE)
+                .role(UserRole.USER)
                 .build();
         return issueTokensForUser(userRepo.save(user), request.deviceName());
     }

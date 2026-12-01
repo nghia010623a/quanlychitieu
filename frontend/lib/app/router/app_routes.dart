@@ -4,6 +4,8 @@ import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/registration_page.dart';
 import '../../features/auth/presentation/pages/profile_page.dart';
 import '../../features/auth/presentation/pages/password_reset_page.dart';
+import '../../features/admin/presentation/admin_login.dart';
+import '../../features/admin/presentation/admin_dashboard_page.dart';
 import '../../features/budgets/budgets.dart';
 import '../../features/transactions/transactions.dart';
 import '../../features/wallets/wallets.dart';
@@ -57,17 +59,27 @@ abstract final class AppRoutes {
   static const String categoryPicker = '/categories/picker';
   static const String budgets = '/budgets';
   static const String budgetForm = '/budgets/form';
+  static const String adminLogin = '/admin/login';
+  static const String adminDashboard = '/admin';
 
   static Route<dynamic> onGenerateRoute(
     RouteSettings settings,
     AppDependencies dependencies,
   ) {
-    final requiresAuth = !dependencies.isMock &&
+    final requiresAuth =
+        !dependencies.isMock &&
         settings.name != login &&
         settings.name != register &&
+        settings.name != adminLogin &&
         !dependencies.authSession.isAuthenticated;
 
     if (requiresAuth) {
+      if (settings.name == adminDashboard) {
+        return MaterialPageRoute<void>(
+          builder: (_) => AdminLoginPage(authRepo: dependencies.authRepo),
+          settings: const RouteSettings(name: adminLogin),
+        );
+      }
       return MaterialPageRoute<void>(
         builder: (_) => loginWidget(authRepo: dependencies.authRepo),
         settings: const RouteSettings(name: login),
@@ -78,6 +90,25 @@ abstract final class AppRoutes {
       case login:
         return MaterialPageRoute<void>(
           builder: (_) => loginWidget(authRepo: dependencies.authRepo),
+          settings: settings,
+        );
+      case adminLogin:
+        return MaterialPageRoute<void>(
+          builder: (_) => AdminLoginPage(authRepo: dependencies.authRepo),
+          settings: settings,
+        );
+      case adminDashboard:
+        if (dependencies.authSession.currentUser?.role != 'ADMIN') {
+          return MaterialPageRoute<void>(
+            builder: (_) => AdminLoginPage(authRepo: dependencies.authRepo),
+            settings: const RouteSettings(name: adminLogin),
+          );
+        }
+        return MaterialPageRoute<void>(
+          builder: (_) => AdminDashboardPage(
+            repository: dependencies.adminRepository,
+            authRepo: dependencies.authRepo,
+          ),
           settings: settings,
         );
       case register:

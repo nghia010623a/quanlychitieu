@@ -9,6 +9,7 @@ class AuthUser {
     this.email,
     this.phone,
     this.status,
+    this.role = 'USER',
     this.createdAt,
   });
 
@@ -18,6 +19,7 @@ class AuthUser {
   final String? email;
   final String? phone;
   final String? status;
+  final String role;
   final DateTime? createdAt;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
@@ -33,6 +35,7 @@ class AuthUser {
       email: json['email']?.toString(),
       phone: json['phone']?.toString(),
       status: json['status']?.toString(),
+      role: (json['role'] ?? 'USER').toString().toUpperCase(),
       createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? ''),
     );
   }

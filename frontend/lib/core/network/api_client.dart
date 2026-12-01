@@ -106,6 +106,21 @@ class ApiClient {
     );
   }
 
+  Future<dynamic> patch(
+    String path, {
+    Object? body,
+    Map<String, dynamic>? queryParameters,
+    bool requiresAuth = true,
+  }) {
+    return _send(
+      method: 'PATCH',
+      path: path,
+      body: body,
+      queryParameters: queryParameters,
+      requiresAuth: requiresAuth,
+    );
+  }
+
   Future<dynamic> delete(
     String path, {
     Object? body,
@@ -243,6 +258,8 @@ class ApiClient {
         return _httpClient.post(uri, headers: headers, body: encodedBody);
       case 'PUT':
         return _httpClient.put(uri, headers: headers, body: encodedBody);
+      case 'PATCH':
+        return _httpClient.patch(uri, headers: headers, body: encodedBody);
       case 'DELETE':
         return _httpClient.delete(uri, headers: headers, body: encodedBody);
       default:
@@ -316,10 +333,7 @@ class ApiClient {
 
     if (filtered.isEmpty) return rawUri;
     return rawUri.replace(
-      queryParameters: {
-        ...rawUri.queryParameters,
-        ...filtered,
-      },
+      queryParameters: {...rawUri.queryParameters, ...filtered},
     );
   }
 

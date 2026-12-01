@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import quanlychitieu.entity.Category;
 import quanlychitieu.entity.Transaction;
@@ -18,6 +20,45 @@ import quanlychitieu.enums.TransactionType;
 
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+
+    @Query("""
+            SELECT t FROM Transaction t
+            LEFT JOIN FETCH t.category
+            LEFT JOIN FETCH t.createdBy
+            ORDER BY t.transactionTime DESC
+            """)
+    List<Transaction> findAllForAdmin();
+
+    long countByStatus(TransactionStatus status);
+
+    @Query(value = """
+            SELECT t FROM Transaction t
+            LEFT JOIN FETCH t.category
+            LEFT JOIN FETCH t.createdBy
+            WHERE (:keyword IS NULL OR LOWER(COALESCE(t.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(t.transactionCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(t.createdBy.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:type IS NULL OR t.transactionType = :type)
+              AND (:status IS NULL OR t.status = :status)
+            ORDER BY t.transactionTime DESC
+            """,
+            countQuery = """
+            SELECT COUNT(t) FROM Transaction t
+            WHERE (:keyword IS NULL OR LOWER(COALESCE(t.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(t.transactionCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(t.createdBy.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
+              AND (:type IS NULL OR t.transactionType = :type)
+              AND (:status IS NULL OR t.status = :status)
+            """)
+    Page<Transaction> searchAdminTransactions(@Param("keyword") String keyword,
+            @Param("type") TransactionType type, @Param("status") TransactionStatus status, Pageable pageable);
+
+    @Query("SELECT COALESCE(SUM(t.amount), 0) FROM Transaction t WHERE t.status = :status AND t.transactionType = :type AND t.transactionTime >= :start AND t.transactionTime < :end")
+    BigDecimal sumAdminByTypeAndPeriod(@Param("type") TransactionType type, @Param("status") TransactionStatus status,
+            @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    long countByStatusAndTransactionTypeAndTransactionTimeGreaterThanEqualAndTransactionTimeLessThan(
+            TransactionStatus status, TransactionType type, LocalDateTime start, LocalDateTime end);
 
     @Query("""
             SELECT t FROM Transaction t

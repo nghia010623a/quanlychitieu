@@ -14,6 +14,8 @@ import quanlychitieu.enums.CategoryType;
 @Repository
 public interface CategoryRepository extends JpaRepository<Category, Long> {
 
+    List<Category> findAllByOrderByCategoryIdDesc();
+
     @Query("""
             SELECT c FROM Category c
             WHERE c.groupId IS NULL

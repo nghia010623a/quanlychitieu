@@ -2,6 +2,7 @@ package quanlychitieu.dto;
 
 import quanlychitieu.entity.User;
 import quanlychitieu.enums.UserStatus;
+import quanlychitieu.enums.UserRole;
 import java.time.LocalDateTime;
 
 public final class AuthDtos {
@@ -63,6 +64,7 @@ public final class AuthDtos {
             String email,
             String phone,
             UserStatus status,
+            UserRole role,
             LocalDateTime createdAt
     ) {
         public static UserSummaryDto from(User user) {
@@ -73,6 +75,7 @@ public final class AuthDtos {
                     user.getEmail(),
                     user.getPhone(),
                     user.getStatus(),
+                    user.getRole(),
                     user.getCreatedAt()
             );
         }

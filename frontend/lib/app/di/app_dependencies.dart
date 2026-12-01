@@ -2,6 +2,7 @@ import '../../core/network/api_client.dart';
 import '../../core/storage/auth_session.dart';
 import '../../features/auth/data/datasources/AuthAPI.dart';
 import '../../features/auth/data/repositories/AuthRepo.dart';
+import '../../features/admin/data/admin_repository.dart';
 import '../../features/budgets/budgets.dart';
 import '../../features/groups/groups.dart';
 import '../../features/transactions/transactions.dart';
@@ -13,6 +14,7 @@ class AppDependencies {
     required this.authSession,
     required this.apiClient,
     required this.authRepo,
+    required this.adminRepository,
     required this.budgetRepository,
     required this.walletRepository,
     required this.categoryRepository,
@@ -47,6 +49,7 @@ class AppDependencies {
       authSession: authSession,
       apiClient: apiClient,
       authRepo: authRepo,
+      adminRepository: AdminRepository(apiClient: apiClient),
       budgetRepository: BudgetRepositoryImpl(
         remoteDataSource: budgetDataSource,
       ),
@@ -82,6 +85,7 @@ class AppDependencies {
       authSession: session,
       apiClient: apiClient,
       authRepo: authRepo,
+      adminRepository: AdminRepository(apiClient: apiClient),
       budgetRepository: BudgetRepositoryImpl(
         remoteDataSource: budgetDataSource,
       ),
@@ -103,6 +107,7 @@ class AppDependencies {
   final AuthSession authSession;
   final ApiClient apiClient;
   final AuthRepo authRepo;
+  final AdminRepository adminRepository;
   final BudgetRepository budgetRepository;
   final WalletRepository walletRepository;
   final CategoryRepository categoryRepository;

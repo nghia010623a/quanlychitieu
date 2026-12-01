@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
+
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/storage/auth_session.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../data/repositories/AuthRepo.dart';
 
 class ProfileWidget extends StatefulWidget {
-  const ProfileWidget({
-    this.authRepo,
-    super.key,
-  });
+  const ProfileWidget({this.authRepo, super.key});
 
   final AuthRepo? authRepo;
 
@@ -54,10 +52,7 @@ class _ProfileWidgetState extends State<ProfileWidget> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text(
           'Đăng xuất',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.navy,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.navy),
         ),
         content: const Text(
           'Bạn có chắc chắn muốn đăng xuất khỏi tài khoản Keepoo không?',
@@ -94,10 +89,8 @@ class _ProfileWidgetState extends State<ProfileWidget> {
     try {
       await _authRepo.logout();
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil(
-        AppRoutes.login,
-            (route) => false,
-      );
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
     } finally {
       if (mounted) {
         setState(() => _isLoggingOut = false);
@@ -106,7 +99,9 @@ class _ProfileWidgetState extends State<ProfileWidget> {
   }
 
   Future<void> _editProfile() async {
-    final fullNameController = TextEditingController(text: _user?.fullName ?? '');
+    final fullNameController = TextEditingController(
+      text: _user?.fullName ?? '',
+    );
     final emailController = TextEditingController(text: _user?.email ?? '');
     final phoneController = TextEditingController(text: _user?.phone ?? '');
     final shouldSave = await showDialog<bool>(
@@ -117,15 +112,32 @@ class _ProfileWidgetState extends State<ProfileWidget> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: fullNameController, decoration: const InputDecoration(labelText: 'Họ và tên')),
-              TextField(controller: emailController, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
-              TextField(controller: phoneController, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Số điện thoại')),
+              TextField(
+                controller: fullNameController,
+                decoration: const InputDecoration(labelText: 'Họ và tên'),
+              ),
+              TextField(
+                controller: emailController,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              TextField(
+                controller: phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Số điện thoại'),
+              ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Hủy')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Lưu')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Lưu'),
+          ),
         ],
       ),
     );
@@ -140,7 +152,10 @@ class _ProfileWidgetState extends State<ProfileWidget> {
       } catch (error) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error.toString()), backgroundColor: Colors.redAccent),
+            SnackBar(
+              content: Text(error.toString()),
+              backgroundColor: Colors.redAccent,
+            ),
           );
         }
       }
@@ -377,7 +392,8 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                         title: 'Đổi mật khẩu',
                         subtitle: 'Bảo vệ tài khoản của bạn',
                         onTap: () {
-                          Navigator.of(context).pushNamed(AppRoutes.changePassword);
+                          Navigator.of(context)
+                              .pushNamed(AppRoutes.changePassword);
                         },
                       ),
                       Divider(
@@ -390,7 +406,11 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                         title: 'Cài đặt thông báo',
                         subtitle: 'Giao dịch, ngân sách và kết nối',
                         onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Cài đặt thông báo chưa được hỗ trợ.')),
+                          const SnackBar(
+                            content: Text(
+                              'Cài đặt thông báo chưa được hỗ trợ.',
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -398,6 +418,27 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                 ),
 
                 const SizedBox(height: 28),
+
+                if (_user?.role == 'ADMIN') ...[
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppColors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: AppColors.borderStrong.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: _buildActionRow(
+                      icon: Icons.admin_panel_settings_outlined,
+                      title: 'Quản trị hệ thống',
+                      subtitle: 'Quản lý tài khoản người dùng',
+                      onTap: () =>
+                          Navigator.of(context)
+                              .pushNamed(AppRoutes.adminDashboard),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                ],
 
                 // 5. Nút Đăng xuất
                 SizedBox(
@@ -415,18 +456,18 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                     ),
                     icon: _isLoggingOut
                         ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFFD9383A),
-                      ),
-                    )
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Color(0xFFD9383A),
+                            ),
+                          )
                         : const Icon(
-                      Icons.logout_rounded,
-                      size: 20,
-                      color: Color(0xFFD9383A),
-                    ),
+                            Icons.logout_rounded,
+                            size: 20,
+                            color: Color(0xFFD9383A),
+                          ),
                     label: const Text(
                       'Đăng xuất',
                       style: TextStyle(
@@ -470,11 +511,7 @@ class _ProfileWidgetState extends State<ProfileWidget> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 22,
-            color: AppColors.primary,
-          ),
+          Icon(icon, size: 22, color: AppColors.primary),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -525,11 +562,7 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                 color: AppColors.primarySoft,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(
-                icon,
-                size: 21,
-                color: AppColors.primary,
-              ),
+              child: Icon(icon, size: 21, color: AppColors.primary),
             ),
             const SizedBox(width: 14),
             Expanded(

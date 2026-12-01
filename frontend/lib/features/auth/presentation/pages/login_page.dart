@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../data/repositories/AuthRepo.dart';
 
 class loginWidget extends StatefulWidget {
-  const loginWidget({
-    this.authRepo,
-    this.onLoginSuccess,
-    super.key,
-  });
+  const loginWidget({this.authRepo, this.onLoginSuccess, super.key});
 
   final AuthRepo? authRepo;
   final VoidCallback? onLoginSuccess;
@@ -57,16 +54,12 @@ class _loginWidgetState extends State<loginWidget> {
     setState(() => _isLoading = true);
 
     try {
-      await _authRepo.login(
-        nickname: identifier,
-        password: password,
-      );
+      await _authRepo.login(nickname: identifier, password: password);
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đăng nhập thành công!')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Đăng nhập thành công!')));
 
       if (widget.onLoginSuccess != null) {
         widget.onLoginSuccess!();
@@ -220,7 +213,9 @@ class _loginWidgetState extends State<loginWidget> {
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.25),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.25,
+                                  ),
                                   blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 ),
@@ -285,7 +280,9 @@ class _loginWidgetState extends State<loginWidget> {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.borderStrong.withValues(alpha: 0.6),
+                                color: AppColors.borderStrong.withValues(
+                                  alpha: 0.6,
+                                ),
                                 blurRadius: 15,
                                 offset: const Offset(0, 8),
                               ),
@@ -353,7 +350,11 @@ class _loginWidgetState extends State<loginWidget> {
                     child: TextButton(
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Vui lòng đăng nhập để đổi mật khẩu. Nếu bạn quên mật khẩu, hãy liên hệ bộ phận hỗ trợ để khôi phục tài khoản.')),
+                          const SnackBar(
+                            content: Text(
+                              'Vui lòng đăng nhập để đổi mật khẩu. Nếu bạn quên mật khẩu, hãy liên hệ bộ phận hỗ trợ để khôi phục tài khoản.',
+                            ),
+                          ),
                         );
                       },
                       style: TextButton.styleFrom(
@@ -383,7 +384,9 @@ class _loginWidgetState extends State<loginWidget> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: AppColors.white,
-                        disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
+                        disabledBackgroundColor: AppColors.primary.withValues(
+                          alpha: 0.6,
+                        ),
                         elevation: 4,
                         shadowColor: AppColors.primary.withValues(alpha: 0.45),
                         shape: RoundedRectangleBorder(
@@ -392,20 +395,20 @@ class _loginWidgetState extends State<loginWidget> {
                       ),
                       child: _isLoading
                           ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          color: AppColors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                color: AppColors.white,
+                                strokeWidth: 2.5,
+                              ),
+                            )
                           : const Text(
-                        'Đăng nhập',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                              'Đăng nhập',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                     ),
                   ),
 
@@ -449,10 +452,7 @@ class _loginWidgetState extends State<loginWidget> {
                     decoration: BoxDecoration(
                       color: AppColors.primarySoft,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: AppColors.white,
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: AppColors.white, width: 1.5),
                       boxShadow: [
                         BoxShadow(
                           color: AppColors.borderStrong.withValues(alpha: 0.55),
@@ -466,7 +466,11 @@ class _loginWidgetState extends State<loginWidget> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
                         onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Đăng nhập Google chưa được cấu hình cho ứng dụng này.')),
+                          const SnackBar(
+                            content: Text(
+                              'Đăng nhập Google chưa được cấu hình cho ứng dụng này.',
+                            ),
+                          ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -510,10 +514,15 @@ class _loginWidgetState extends State<loginWidget> {
                         decoration: BoxDecoration(
                           color: AppColors.primarySoft,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.white, width: 1.2),
+                          border: Border.all(
+                            color: AppColors.white,
+                            width: 1.2,
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.borderStrong.withValues(alpha: 0.55),
+                              color: AppColors.borderStrong.withValues(
+                                alpha: 0.55,
+                              ),
                               blurRadius: 10,
                               offset: const Offset(0, 4),
                             ),
@@ -523,7 +532,9 @@ class _loginWidgetState extends State<loginWidget> {
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(14),
-                            onTap: () => Navigator.of(context).pushNamed(AppRoutes.register),
+                            onTap: () =>
+                                Navigator.of(context)
+                                    .pushNamed(AppRoutes.register),
                             child: const Padding(
                               padding: EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -553,6 +564,23 @@ class _loginWidgetState extends State<loginWidget> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 14),
+                  TextButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed(AppRoutes.adminLogin),
+                    icon: const Icon(
+                      Icons.admin_panel_settings_outlined,
+                      size: 17,
+                    ),
+                    label: const Text('Đăng nhập quản trị'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.slate,
+                      textStyle: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -601,18 +629,12 @@ class _loginWidgetState extends State<loginWidget> {
       decoration: BoxDecoration(
         color: AppColors.white.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.borderStrong,
-          width: 1.2,
-        ),
+        border: Border.all(color: AppColors.borderStrong, width: 1.2),
       ),
       child: TextField(
         controller: controller,
         obscureText: obscureText,
-        style: const TextStyle(
-          fontSize: 14.5,
-          color: AppColors.navy,
-        ),
+        style: const TextStyle(fontSize: 14.5, color: AppColors.navy),
         decoration: InputDecoration(
           hintText: hintText,
           hintStyle: const TextStyle(
@@ -621,22 +643,18 @@ class _loginWidgetState extends State<loginWidget> {
           ),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(vertical: 15),
-          prefixIcon: Icon(
-            prefixIcon,
-            color: AppColors.primary,
-            size: 22,
-          ),
+          prefixIcon: Icon(prefixIcon, color: AppColors.primary, size: 22),
           suffixIcon: isPassword
               ? IconButton(
-            onPressed: onTogglePassword,
-            icon: Icon(
-              obscureText
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-              color: AppColors.slate,
-              size: 21,
-            ),
-          )
+                  onPressed: onTogglePassword,
+                  icon: Icon(
+                    obscureText
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    color: AppColors.slate,
+                    size: 21,
+                  ),
+                )
               : null,
         ),
       ),

@@ -4,11 +4,14 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import quanlychitieu.entity.User;
 import quanlychitieu.enums.UserStatus;
+import quanlychitieu.enums.UserRole;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -26,4 +29,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findFirstByStatusOrderByUserIdAsc(UserStatus status);
 
     Optional<User> findByPhone(String phone);
+
+    @Query("""
+            SELECT u FROM User u
+            WHERE (:query IS NULL OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :query, '%'))
+                OR LOWER(COALESCE(u.fullName, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+                OR LOWER(COALESCE(u.email, '')) LIKE LOWER(CONCAT('%', :query, '%')))
+              AND (:status IS NULL OR u.status = :status)
+            """)
+    Page<User> searchUsers(@Param("query") String query,
+                           @Param("status") UserStatus status,
+                           Pageable pageable);
+
+    long countByStatus(UserStatus status);
+
+    long countByRoleAndStatus(UserRole role, UserStatus status);
 }
