@@ -17,20 +17,20 @@ import quanlychitieu.entity.User;
 import quanlychitieu.entity.UserSession;
 import quanlychitieu.enums.UserStatus;
 import quanlychitieu.exception.ApiException;
-import quanlychitieu.repository.UserRepo;
+import quanlychitieu.repository.UserRepository;
 import quanlychitieu.repository.UserSessionRepository;
 import quanlychitieu.security.JwtTokenProvider;
 
 @Service
 public class AuthService {
 
-    private final UserRepo userRepo;
+    private final UserRepository userRepo;
     private final UserSessionRepository userSessionRepository;
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder;
 
     public AuthService(
-            UserRepo userRepo,
+            UserRepository userRepo,
             UserSessionRepository userSessionRepository,
             JwtTokenProvider jwtTokenProvider,
             PasswordEncoder passwordEncoder

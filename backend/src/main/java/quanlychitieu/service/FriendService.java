@@ -16,17 +16,17 @@ import quanlychitieu.entity.FriendshipId;
 import quanlychitieu.entity.User;
 import quanlychitieu.enums.FriendRequestStatus;
 import quanlychitieu.exception.ApiException;
-import quanlychitieu.repository.FriendRequestRepo;
-import quanlychitieu.repository.FriendshipRepo;
-import quanlychitieu.repository.UserRepo;
+import quanlychitieu.repository.FriendRequestRepository;
+import quanlychitieu.repository.FriendshipRepository;
+import quanlychitieu.repository.UserRepository;
 
 @Service
 @RequiredArgsConstructor
 public class FriendService {
 
-    private final UserRepo userRepo;
-    private final FriendshipRepo friendshipRepo;
-    private final FriendRequestRepo friendRequestRepo;
+    private final UserRepository userRepo;
+    private final FriendshipRepository friendshipRepo;
+    private final FriendRequestRepository friendRequestRepo;
 
     @Transactional(readOnly = true)
     public List<FriendUserResponse> searchByPhone(Long currentUserId, String phoneNumber) {

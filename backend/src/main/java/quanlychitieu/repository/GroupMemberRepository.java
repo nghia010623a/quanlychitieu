@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface GroupMemberRepo extends JpaRepository<GroupMember, GroupMemberId> {
+public interface GroupMemberRepository extends JpaRepository<GroupMember, GroupMemberId> {
     List<GroupMember> findByIdUserIdAndStatus(Long userId, GroupMemberStatus status);
     List<GroupMember> findByIdGroupIdAndStatus(Long groupId, GroupMemberStatus status);
     Optional<GroupMember> findByIdGroupIdAndIdUserId(Long groupId, Long userId);

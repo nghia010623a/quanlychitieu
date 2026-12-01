@@ -43,7 +43,7 @@ import quanlychitieu.enums.BudgetPeriod;
 import quanlychitieu.enums.BudgetStatus;
 import quanlychitieu.enums.UserStatus;
 import quanlychitieu.exception.GlobalExceptionHandler;
-import quanlychitieu.repository.UserRepo;
+import quanlychitieu.repository.UserRepository;
 import quanlychitieu.security.JwtAuthenticationFilter;
 import quanlychitieu.security.JwtTokenProvider;
 import quanlychitieu.service.BudgetService;
@@ -67,7 +67,7 @@ class BudgetApiControllersTest {
     private BudgetService budgetService;
 
     @MockitoBean
-    private UserRepo userRepo;
+    private UserRepository userRepo;
 
     private User activeUser;
     private String bearerHeader;

@@ -6,7 +6,7 @@ import quanlychitieu.entity.FinanceGroup;
 import quanlychitieu.enums.GroupStatus;
 
 @Repository
-public interface FinanceGroupRepo extends JpaRepository<FinanceGroup, Long> {
+public interface FinanceGroupRepository extends JpaRepository<FinanceGroup, Long> {
     boolean existsByCreatedByUserIdAndGroupNameIgnoreCaseAndStatus(
             Long userId, String groupName, GroupStatus status);
 }

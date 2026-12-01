@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../data/datasources/friend_remote_data_source.dart';
 import '../../data/datasources/group_remote_data_source.dart';
 import '../../data/models/group_models.dart';
+import '../widgets/group_member_avatar.dart';
+import '../widgets/group_top_bar.dart';
+import '../widgets/group_vnd_text.dart';
 import '../widgets/keepoo_background.dart';
 import 'friends_page.dart';
 import 'group_detail_page.dart';
@@ -30,11 +34,6 @@ class _GroupListPageState extends State<GroupListPage> {
   late final FriendRemoteDataSource _friendDataSource;
   late Future<List<dynamic>> _dataFuture;
 
-  static const Color _navyText = Color(0xFF182232);
-  static const Color _mutedText = Color(0xFF64748B);
-  static const Color _skyBlue = Color(0xFF8AB8EB);
-  static const Color _chipBg = Color(0xFFE8F1FC);
-
   @override
   void initState() {
     super.initState();
@@ -56,7 +55,7 @@ class _GroupListPageState extends State<GroupListPage> {
     if (!mounted) return;
     final msg = e is ApiException ? e.message : 'Thao tác thất bại, vui lòng thử lại';
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: const Color(0xFFB8504A)),
+      SnackBar(content: Text(msg), backgroundColor: AppColors.danger),
     );
   }
 
@@ -80,6 +79,21 @@ class _GroupListPageState extends State<GroupListPage> {
     }
   }
 
+  BoxDecoration _cardDecoration({Border? border}) {
+    return BoxDecoration(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(22),
+      border: border,
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x0A1E293B),
+          blurRadius: 16,
+          offset: Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -89,7 +103,9 @@ class _GroupListPageState extends State<GroupListPage> {
             future: _dataFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator(color: _skyBlue));
+                return const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                );
               }
               if (snapshot.hasError) {
                 final errMsg = snapshot.error is ApiException
@@ -99,7 +115,7 @@ class _GroupListPageState extends State<GroupListPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(errMsg, style: const TextStyle(color: _mutedText)),
+                      Text(errMsg, style: const TextStyle(color: AppColors.muted)),
                       const SizedBox(height: 10),
                       ElevatedButton(onPressed: _reloadAll, child: const Text('Thử lại')),
                     ],
@@ -113,74 +129,56 @@ class _GroupListPageState extends State<GroupListPage> {
 
               return Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                    child: Row(
-                      children: [
-                        if (widget.showBackButton && Navigator.canPop(context)) ...[
-                          InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => Navigator.pop(context),
-                            child: Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE9F0FA),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(Icons.arrow_back_rounded, color: _navyText, size: 20),
-                            ),
+                  GroupTopBar(
+                    title: 'Quỹ nhóm',
+                    titleFontSize: 22,
+                    showBackButton: widget.showBackButton && Navigator.canPop(context),
+                    trailing: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => FriendsPage(friendDataSource: _friendDataSource),
                           ),
-                          const SizedBox(width: 14),
-                        ],
-                        const Expanded(
-                          child: Text(
-                            'Quỹ nhóm',
-                            style: TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              color: _navyText,
-                            ),
-                          ),
-                        ),
-                        InkWell(
+                        );
+                        _reloadAll();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
                           borderRadius: BorderRadius.circular(20),
-                          onTap: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => FriendsPage(friendDataSource: _friendDataSource),
-                              ),
-                            );
-                            _reloadAll();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFDCE7F5)),
+                          border: Border.all(color: const Color(0xFFDCE7F5)),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x081E293B),
+                              blurRadius: 8,
+                              offset: Offset(0, 2),
                             ),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.people_alt_outlined, size: 17, color: _navyText),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Bạn bè',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: _navyText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                          ],
                         ),
-                      ],
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.people_alt_outlined,
+                              size: 17,
+                              color: Color(0xFF3699ED),
+                            ),
+                            SizedBox(width: 6),
+                            Text(
+                              'Bạn bè',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.navy,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh: () async => _reloadAll(),
@@ -190,50 +188,110 @@ class _GroupListPageState extends State<GroupListPage> {
                           Container(
                             padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(20),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [AppColors.white, Color(0xFFF0F6FF)],
+                              ),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: const Color(0xFFDCE7F5)),
                               boxShadow: const [
                                 BoxShadow(
-                                  color: Color(0x0A1E293B),
-                                  blurRadius: 16,
-                                  offset: Offset(0, 4),
+                                  color: Color(0x0D1E293B),
+                                  blurRadius: 18,
+                                  offset: Offset(0, 6),
                                 ),
                               ],
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(
+                                Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
+                                    const Text(
                                       'Tổng số dư các quỹ',
-                                      style: TextStyle(fontSize: 13.5, color: _mutedText, fontWeight: FontWeight.w500),
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        color: AppColors.muted,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                    Icon(
-                                      Icons.account_balance_wallet_outlined,
-                                      color: _skyBlue,
-                                      size: 22,
+                                    Container(
+                                      width: 36,
+                                      height: 36,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primarySoft,
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
+                                      child: const Icon(
+                                        Icons.account_balance_wallet_outlined,
+                                        color: Color(0xFF3699ED),
+                                        size: 19,
+                                      ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 8),
-                                _buildVndText(
-                                  totalBalance,
-                                  fontSize: 28,
+                                const SizedBox(height: 6),
+                                GroupVndText(
+                                  amount: totalBalance,
+                                  fontSize: 30,
                                   fontWeight: FontWeight.w800,
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  '${groups.length} quỹ đang tham gia',
-                                  style: const TextStyle(fontSize: 13, color: _mutedText),
+                                const SizedBox(height: 14),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.white.withValues(alpha: 0.85),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: const Color(0xFFE6EFFA)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.folder_special_outlined,
+                                        size: 16,
+                                        color: Color(0xFF3699ED),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '${groups.length} quỹ đang tham gia',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.navy,
+                                        ),
+                                      ),
+                                      if (invites.isNotEmpty) ...[
+                                        const Spacer(),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFFF7ED),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(color: const Color(0xFFFED7AA)),
+                                          ),
+                                          child: Text(
+                                            '${invites.length} lời mời chờ',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFFC2410C),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-
                           if (invites.isNotEmpty) ...[
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 22),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -242,24 +300,35 @@ class _GroupListPageState extends State<GroupListPage> {
                                   style: TextStyle(
                                     fontSize: 16.5,
                                     fontWeight: FontWeight.w800,
-                                    color: _navyText,
+                                    color: AppColors.navy,
                                   ),
                                 ),
-                                Text(
-                                  '${invites.length} lời mời',
-                                  style: const TextStyle(fontSize: 13, color: _mutedText),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primarySoft,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    '${invites.length} mới',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF3699ED),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 12),
-                            ...invites.map((inv) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _buildGroupInviteCard(inv),
-                            )),
+                            ...invites.map(
+                                  (inv) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _buildGroupInviteCard(inv),
+                              ),
+                            ),
                           ],
-
                           const SizedBox(height: 22),
-
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -268,47 +337,78 @@ class _GroupListPageState extends State<GroupListPage> {
                                 style: TextStyle(
                                   fontSize: 16.5,
                                   fontWeight: FontWeight.w800,
-                                  color: _navyText,
+                                  color: AppColors.navy,
                                 ),
                               ),
                               Text(
                                 '${groups.length} quỹ',
-                                style: const TextStyle(fontSize: 13, color: _mutedText),
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.muted,
+                                ),
                               ),
                             ],
                           ),
-
                           const SizedBox(height: 14),
-
                           if (groups.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 40),
-                              child: Center(
-                                child: Text(
-                                  'Bạn chưa tham gia quỹ nhóm nào',
-                                  style: TextStyle(color: _mutedText),
-                                ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 20),
+                              decoration: _cardDecoration(),
+                              child: Column(
+                                children: [
+                                  Container(
+                                    width: 52,
+                                    height: 52,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primarySoft,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: const Icon(
+                                      Icons.savings_outlined,
+                                      color: Color(0xFF3699ED),
+                                      size: 26,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const Text(
+                                    'Chưa có quỹ nhóm nào',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.navy,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  const Text(
+                                    'Tạo quỹ chung đầu tiên để cùng bạn bè tiết kiệm và theo dõi chi tiêu.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 12.5, color: AppColors.muted),
+                                  ),
+                                ],
                               ),
                             )
                           else
-                            ...groups.map((group) => Padding(
-                              padding: const EdgeInsets.only(bottom: 14),
-                              child: _buildGroupCard(group),
-                            )),
+                            ...groups.map(
+                                  (group) => Padding(
+                                padding: const EdgeInsets.only(bottom: 14),
+                                child: _buildGroupCard(group),
+                              ),
+                            ),
+                          const SizedBox(height: 12),
                         ],
                       ),
                     ),
                   ),
-
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                     child: SizedBox(
                       width: double.infinity,
                       height: 52,
-                      child: ElevatedButton(
+                      child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _skyBlue,
-                          foregroundColor: _navyText,
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.navy,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(26),
@@ -323,12 +423,13 @@ class _GroupListPageState extends State<GroupListPage> {
                           );
                           if (created == true) _reloadAll();
                         },
-                        child: const Text(
-                          '+ Tạo quỹ mới',
+                        icon: const Icon(Icons.add_rounded, size: 22),
+                        label: const Text(
+                          'Tạo quỹ mới',
                           style: TextStyle(
                             fontSize: 15.5,
                             fontWeight: FontWeight.w800,
-                            color: _navyText,
+                            color: AppColors.navy,
                           ),
                         ),
                       ),
@@ -346,13 +447,8 @@ class _GroupListPageState extends State<GroupListPage> {
   Widget _buildGroupInviteCard(GroupInviteModel invite) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFDCE7F5)),
-        boxShadow: const [
-          BoxShadow(color: Color(0x0A1E293B), blurRadius: 14, offset: Offset(0, 4)),
-        ],
+      decoration: _cardDecoration(
+        border: Border.all(color: const Color(0xFFC5DCF7), width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,10 +456,17 @@ class _GroupListPageState extends State<GroupListPage> {
           Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: _chipBg, borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.group_add_outlined, color: _navyText, size: 20),
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.group_add_outlined,
+                  color: Color(0xFF3699ED),
+                  size: 21,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -372,12 +475,16 @@ class _GroupListPageState extends State<GroupListPage> {
                   children: [
                     Text(
                       invite.groupName,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _navyText),
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.navy,
+                      ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       '${invite.invitedByName} mời bạn · ${invite.memberCount} thành viên',
-                      style: const TextStyle(fontSize: 12.5, color: _mutedText),
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
                     ),
                   ],
                 ),
@@ -385,45 +492,57 @@ class _GroupListPageState extends State<GroupListPage> {
             ],
           ),
           if (invite.purpose != null && invite.purpose!.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              invite.purpose!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5, color: _mutedText),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                invite.purpose!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
                 child: SizedBox(
-                  height: 38,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _skyBlue,
-                      foregroundColor: _navyText,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+                  height: 40,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.navy,
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     ),
-                    onPressed: () => _respondGroupInvite(invite, true),
-                    child: const Text('Tham gia', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                    onPressed: () => _respondGroupInvite(invite, false),
+                    child: const Text(
+                      'Từ chối',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: SizedBox(
-                  height: 38,
+                  height: 40,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _chipBg,
-                      foregroundColor: _navyText,
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.navy,
                       elevation: 0,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     ),
-                    onPressed: () => _respondGroupInvite(invite, false),
-                    child: const Text('Từ chối', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    onPressed: () => _respondGroupInvite(invite, true),
+                    child: const Text(
+                      'Tham gia',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ),
               ),
@@ -440,8 +559,10 @@ class _GroupListPageState extends State<GroupListPage> {
       'MANAGER' => 'Quản lý',
       _ => 'Thành viên',
     };
+    final isLeader = group.myRole == 'OWNER' || group.myRole == 'MANAGER';
 
-    return GestureDetector(
+    return InkWell(
+      borderRadius: BorderRadius.circular(22),
       onTap: () async {
         await Navigator.push(
           context,
@@ -457,51 +578,72 @@ class _GroupListPageState extends State<GroupListPage> {
       },
       child: Container(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0A1E293B),
-              blurRadius: 16,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
+        decoration: _cardDecoration(border: Border.all(color: const Color(0xFFEEF2F6))),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              group.groupName,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: _navyText,
-              ),
-            ),
-            const SizedBox(height: 8),
-
             Row(
               children: [
-                if (group.purpose != null && group.purpose!.trim().isNotEmpty) ...[
-                  Flexible(child: _buildPillChip(group.purpose!, isBold: false)),
-                  const SizedBox(width: 8),
-                ],
-                _buildPillChip(roleLabel, isBold: true),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.savings_outlined,
+                    color: Color(0xFF3699ED),
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        group.groupName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          if (group.purpose != null && group.purpose!.trim().isNotEmpty) ...[
+                            Flexible(child: _buildPillChip(group.purpose!, isHighlight: false)),
+                            const SizedBox(width: 6),
+                          ],
+                          _buildPillChip(roleLabel, isHighlight: isLeader),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.chevron_right_rounded, color: AppColors.muted, size: 22),
               ],
             ),
-            const SizedBox(height: 14),
-
+            const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                _buildVndText(group.balance, fontSize: 18.5, fontWeight: FontWeight.w800),
+                GroupVndText(amount: group.balance, fontSize: 20, fontWeight: FontWeight.w800),
                 if (group.targetAmount > 0)
                   Text(
-                    '${group.progressPercent}%',
-                    style: const TextStyle(fontSize: 13.5, color: _mutedText, fontWeight: FontWeight.w500),
+                    '${group.progressPercent}% mục tiêu',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF3699ED),
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
               ],
             ),
@@ -512,24 +654,38 @@ class _GroupListPageState extends State<GroupListPage> {
                 child: LinearProgressIndicator(
                   value: group.progress,
                   minHeight: 6,
-                  backgroundColor: const Color(0xFFE7EEF6),
-                  valueColor: const AlwaysStoppedAnimation<Color>(_skyBlue),
+                  backgroundColor: AppColors.progressTrack,
+                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF3699ED)),
                 ),
               ),
             ],
-            const SizedBox(height: 10),
-
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(height: 1, color: Color(0xFFF1F5F9)),
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${group.memberCount} thành viên',
-                  style: const TextStyle(fontSize: 12.5, color: _mutedText),
+                Row(
+                  children: [
+                    if (group.members.isNotEmpty) ...[
+                      _buildOverlappingAvatars(group.members),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(
+                      '${group.memberCount} thành viên',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
                 ),
                 if (group.targetAmount > 0)
                   Text(
-                    'Mục tiêu ${CurrencyFormatter.formatVnd(group.targetAmount)}',
-                    style: const TextStyle(fontSize: 12.5, color: _mutedText),
+                    'Đích: ${CurrencyFormatter.formatVnd(group.targetAmount)}',
+                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
                   ),
               ],
             ),
@@ -539,11 +695,48 @@ class _GroupListPageState extends State<GroupListPage> {
     );
   }
 
-  Widget _buildPillChip(String label, {required bool isBold}) {
+  Widget _buildOverlappingAvatars(List<GroupMemberModel> members) {
+    final visible = members.take(3).toList();
+    final width = 24.0 + (visible.length - 1) * 16.0;
+
+    return SizedBox(
+      width: width,
+      height: 24,
+      child: Stack(
+        children: List.generate(visible.length, (i) {
+          final m = visible[i];
+          final color = GroupMemberAvatar.palette[i % GroupMemberAvatar.palette.length];
+          return Positioned(
+            left: i * 16.0,
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: Color.alphaBlend(color.withValues(alpha: 0.16), AppColors.white),
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.white, width: 1.5),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                GroupMemberAvatar.initialsOf(m.fullName),
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _buildPillChip(String label, {required bool isHighlight}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
       decoration: BoxDecoration(
-        color: _chipBg,
+        color: isHighlight ? const Color(0xFFDBEAFE) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -552,33 +745,9 @@ class _GroupListPageState extends State<GroupListPage> {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 11.5,
-          fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
-          color: isBold ? _navyText : const Color(0xFF475569),
+          fontWeight: isHighlight ? FontWeight.w700 : FontWeight.w500,
+          color: isHighlight ? const Color(0xFF3699ED) : const Color(0xFF475569),
         ),
-      ),
-    );
-  }
-
-  Widget _buildVndText(double amount, {required double fontSize, required FontWeight fontWeight}) {
-    final formattedNumber = CurrencyFormatter.formatVnd(amount, withSymbol: false);
-    return RichText(
-      text: TextSpan(
-        style: TextStyle(
-          fontSize: fontSize,
-          fontWeight: fontWeight,
-          color: _navyText,
-        ),
-        children: [
-          TextSpan(text: '$formattedNumber '),
-          TextSpan(
-            text: 'đ',
-            style: TextStyle(
-              fontSize: fontSize * 0.85,
-              fontWeight: fontWeight,
-              decoration: TextDecoration.underline,
-            ),
-          ),
-        ],
       ),
     );
   }

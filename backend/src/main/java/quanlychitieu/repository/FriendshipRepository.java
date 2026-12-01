@@ -8,7 +8,7 @@ import quanlychitieu.entity.FriendshipId;
 import java.util.List;
 
 @Repository
-public interface FriendshipRepo extends JpaRepository<Friendship, FriendshipId>{
+public interface FriendshipRepository extends JpaRepository<Friendship, FriendshipId>{
     boolean existsByIdUserIdAndIdFriendUserId(Long userId, Long friendUserId);
     List<Friendship> findByIdUserId(Long userId);
     void deleteByIdUserIdAndIdFriendUserId(Long userId, Long friendUserId);

@@ -15,6 +15,7 @@ import '../widgets/wallet_widgets.dart';
 import 'wallet_detail_page.dart';
 import 'wallet_form_page.dart';
 import 'wallet_list_page.dart';
+import '../../../groups/groups.dart';
 
 /// `UI-01.1 Dashboard — Tổng quan`: Total balance, monthly income/expense,
 /// compact wallets list, quick navigation shortcuts, and recent transactions.
@@ -305,7 +306,13 @@ class _DashboardPageState extends State<DashboardPage> {
               _QuickActionTile(
                 icon: Icons.person_add_outlined,
                 label: 'Bạn bè',
-                onTap: () => widget.onOpenTab?.call(3),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FriendsPage(),
+                    ),
+                  );
+                },
               ),
             ],
           ),

@@ -13,19 +13,19 @@ import quanlychitieu.enums.CategoryType;
 import quanlychitieu.exception.ApiException;
 import quanlychitieu.repository.CategoryRepository;
 import quanlychitieu.repository.TransactionRepository;
-import quanlychitieu.repository.UserRepo;
+import quanlychitieu.repository.UserRepository;
 
 @Service
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final TransactionRepository transactionRepository;
-    private final UserRepo userRepo;
+    private final UserRepository userRepo;
 
     public CategoryService(
             CategoryRepository categoryRepository,
             TransactionRepository transactionRepository,
-            UserRepo userRepo
+            UserRepository userRepo
     ) {
         this.categoryRepository = categoryRepository;
         this.transactionRepository = transactionRepository;

@@ -52,7 +52,7 @@ import quanlychitieu.exception.ApiException;
 import quanlychitieu.exception.GlobalExceptionHandler;
 import quanlychitieu.repository.CategoryRepository;
 import quanlychitieu.repository.TransactionRepository;
-import quanlychitieu.repository.UserRepo;
+import quanlychitieu.repository.UserRepository;
 import quanlychitieu.repository.WalletRepository;
 import quanlychitieu.security.JwtAuthenticationFilter;
 import quanlychitieu.security.JwtTokenProvider;
@@ -65,7 +65,7 @@ class FinanceBackendTests {
     private static final String TEST_SECRET = "KeepooTestSecretKeyThatIsLongEnoughForHmacSha256!";
 
     private JwtTokenProvider jwtProvider;
-    private UserRepo userRepo;
+    private UserRepository userRepo;
     private WalletRepository walletRepo;
     private CategoryRepository categoryRepo;
     private TransactionRepository transactionRepo;
@@ -82,7 +82,7 @@ class FinanceBackendTests {
     @BeforeEach
     void setUp() {
         jwtProvider = new JwtTokenProvider(TEST_SECRET, 3_600_000L, 7_200_000L);
-        userRepo = mock(UserRepo.class);
+        userRepo = mock(UserRepository.class);
         walletRepo = mock(WalletRepository.class);
         categoryRepo = mock(CategoryRepository.class);
         transactionRepo = mock(TransactionRepository.class);
