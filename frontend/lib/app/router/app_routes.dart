@@ -6,6 +6,7 @@ import '../../features/auth/presentation/pages/profile_page.dart';
 import '../../features/auth/presentation/pages/password_reset_page.dart';
 import '../../features/admin/presentation/admin_login.dart';
 import '../../features/admin/presentation/admin_dashboard_page.dart';
+import '../../features/automation/automation.dart';
 import '../../features/budgets/budgets.dart';
 import '../../features/transactions/transactions.dart';
 import '../../features/wallets/wallets.dart';
@@ -59,6 +60,7 @@ abstract final class AppRoutes {
   static const String categoryPicker = '/categories/picker';
   static const String budgets = '/budgets';
   static const String budgetForm = '/budgets/form';
+  static const String allocationRules = '/allocation-rules';
   static const String adminLogin = '/admin/login';
   static const String adminDashboard = '/admin';
 
@@ -185,6 +187,7 @@ abstract final class AppRoutes {
             repository: dependencies.transactionRepository,
             categoryRepository: dependencies.categoryRepository,
             walletRepository: dependencies.walletRepository,
+            aiTransactionDataSource: dependencies.aiTransactionDataSource,
             showBackButton: true,
           ),
           settings: settings,
@@ -320,6 +323,15 @@ abstract final class AppRoutes {
           builder: (_) => BudgetFormPage(
             repository: dependencies.budgetRepository,
             existingBudget: existing,
+          ),
+          settings: settings,
+        );
+      case allocationRules:
+        return MaterialPageRoute<void>(
+          builder: (_) => AllocationRulesPage(
+            dataSource: dependencies.allocationRuleDataSource,
+            walletRepository: dependencies.walletRepository,
+            showBackButton: true,
           ),
           settings: settings,
         );

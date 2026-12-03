@@ -3,6 +3,7 @@ import '../../core/storage/auth_session.dart';
 import '../../features/auth/data/datasources/AuthAPI.dart';
 import '../../features/auth/data/repositories/AuthRepo.dart';
 import '../../features/admin/data/admin_repository.dart';
+import '../../features/automation/automation.dart';
 import '../../features/budgets/budgets.dart';
 import '../../features/groups/groups.dart';
 import '../../features/transactions/transactions.dart';
@@ -21,6 +22,8 @@ class AppDependencies {
     required this.transactionRepository,
     required this.groupDataSource,
     required this.friendDataSource,
+    required this.aiTransactionDataSource,
+    required this.allocationRuleDataSource,
     required this.isMock,
   });
 
@@ -45,6 +48,13 @@ class AppDependencies {
         onTransactionDeleted: walletDataSource.removeTransactionItem,
       ),
     );
+    final walletRepo = WalletRepositoryImpl(remoteDataSource: walletDataSource);
+    final categoryRepo = CategoryRepositoryImpl(
+      remoteDataSource: categoryDataSource,
+    );
+    final transactionRepo = TransactionRepositoryImpl(
+      remoteDataSource: transactionDataSource,
+    );
     return AppDependencies._(
       authSession: authSession,
       apiClient: apiClient,
@@ -53,17 +63,17 @@ class AppDependencies {
       budgetRepository: BudgetRepositoryImpl(
         remoteDataSource: budgetDataSource,
       ),
-      walletRepository: WalletRepositoryImpl(
-        remoteDataSource: walletDataSource,
-      ),
-      categoryRepository: CategoryRepositoryImpl(
-        remoteDataSource: categoryDataSource,
-      ),
-      transactionRepository: TransactionRepositoryImpl(
-        remoteDataSource: transactionDataSource,
-      ),
+      walletRepository: walletRepo,
+      categoryRepository: categoryRepo,
+      transactionRepository: transactionRepo,
       groupDataSource: GroupRemoteDataSource(apiClient),
       friendDataSource: FriendRemoteDataSource(apiClient),
+      aiTransactionDataSource: MockAiTransactionDataSource(
+        walletRepository: walletRepo,
+        categoryRepository: categoryRepo,
+        transactionRepository: transactionRepo,
+      ),
+      allocationRuleDataSource: MockAllocationRuleDataSource(),
       isMock: true,
     );
   }
@@ -100,6 +110,10 @@ class AppDependencies {
       ),
       groupDataSource: GroupRemoteDataSource(apiClient),
       friendDataSource: FriendRemoteDataSource(apiClient),
+      aiTransactionDataSource: ApiAiTransactionDataSource(apiClient: apiClient),
+      allocationRuleDataSource: ApiAllocationRuleDataSource(
+        apiClient: apiClient,
+      ),
       isMock: false,
     );
   }
@@ -114,6 +128,8 @@ class AppDependencies {
   final TransactionRepository transactionRepository;
   final GroupRemoteDataSource groupDataSource;
   final FriendRemoteDataSource friendDataSource;
+  final AiTransactionDataSource aiTransactionDataSource;
+  final AllocationRuleDataSource allocationRuleDataSource;
   final bool isMock;
 
   static WalletTransactionItem _toWalletTxItem(TransactionEntity tx) {

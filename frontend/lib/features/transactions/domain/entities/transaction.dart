@@ -65,6 +65,27 @@ enum TransactionStatus {
   }
 }
 
+/// Matches backend `quanlychitieu.enums.TransactionSource`.
+enum TransactionSource {
+  manual('MANUAL', 'Thủ công'),
+  nlp('NLP', 'AI Nhập nhanh'),
+  ocr('OCR', 'AI Quét hóa đơn'),
+  autoRule('AUTO_RULE', 'Phân bổ tự động');
+
+  const TransactionSource(this.apiValue, this.label);
+
+  final String apiValue;
+  final String label;
+
+  static TransactionSource fromApi(String? raw) {
+    final upper = raw?.toUpperCase();
+    for (final value in TransactionSource.values) {
+      if (value.apiValue == upper) return value;
+    }
+    return TransactionSource.manual;
+  }
+}
+
 /// Domain entity representing a transaction (`TransactionDtos.TransactionDto`).
 class TransactionEntity {
   const TransactionEntity({
@@ -83,6 +104,9 @@ class TransactionEntity {
     this.categoryId,
     this.categoryName,
     this.categoryType,
+    this.receiptImageUrl,
+    this.source = TransactionSource.manual,
+    this.metadata,
   });
 
   final int id;
@@ -100,12 +124,20 @@ class TransactionEntity {
   final int? categoryId;
   final String? categoryName;
   final CategoryType? categoryType;
+  final String? receiptImageUrl;
+  final TransactionSource source;
+  final String? metadata;
 
   bool get isIncome => type.isIncomeLike;
   bool get isExpense => type.isExpenseLike;
   bool get isEditable =>
-      status == TransactionStatus.success && type.supportsCrudForm;
-  bool get isDeletable => status != TransactionStatus.cancelled;
+      status == TransactionStatus.success &&
+      type.supportsCrudForm &&
+      source != TransactionSource.autoRule;
+  bool get isDeletable =>
+      status != TransactionStatus.cancelled &&
+      status != TransactionStatus.reversed &&
+      source != TransactionSource.autoRule;
 
   double get signedAmount {
     if (type.isIncomeLike) return amount.abs();
@@ -144,6 +176,9 @@ class TransactionEntity {
     int? categoryId,
     String? categoryName,
     CategoryType? categoryType,
+    String? receiptImageUrl,
+    TransactionSource? source,
+    String? metadata,
   }) {
     return TransactionEntity(
       id: id ?? this.id,
@@ -161,6 +196,9 @@ class TransactionEntity {
       categoryId: categoryId ?? this.categoryId,
       categoryName: categoryName ?? this.categoryName,
       categoryType: categoryType ?? this.categoryType,
+      receiptImageUrl: receiptImageUrl ?? this.receiptImageUrl,
+      source: source ?? this.source,
+      metadata: metadata ?? this.metadata,
     );
   }
 }

@@ -5,10 +5,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,7 @@ import quanlychitieu.entity.Transaction;
 import quanlychitieu.entity.User;
 import quanlychitieu.entity.Wallet;
 import quanlychitieu.enums.CategoryType;
+import quanlychitieu.enums.TransactionSource;
 import quanlychitieu.enums.TransactionStatus;
 import quanlychitieu.enums.TransactionType;
 import quanlychitieu.exception.ApiException;
@@ -39,6 +42,7 @@ public class TransactionService {
     private final UserRepository userRepo;
     private final WalletService walletService;
     private final CategoryService categoryService;
+    private final AllocationRuleService allocationRuleService;
 
     public TransactionService(
             TransactionRepository transactionRepository,
@@ -47,11 +51,24 @@ public class TransactionService {
             WalletService walletService,
             CategoryService categoryService
     ) {
+        this(transactionRepository, walletRepository, userRepo, walletService, categoryService, null);
+    }
+
+    @Autowired
+    public TransactionService(
+            TransactionRepository transactionRepository,
+            WalletRepository walletRepository,
+            UserRepository userRepo,
+            WalletService walletService,
+            CategoryService categoryService,
+            AllocationRuleService allocationRuleService
+    ) {
         this.transactionRepository = transactionRepository;
         this.walletRepository = walletRepository;
         this.userRepo = userRepo;
         this.walletService = walletService;
         this.categoryService = categoryService;
+        this.allocationRuleService = allocationRuleService;
     }
 
     @Transactional(readOnly = true)
@@ -161,10 +178,34 @@ public class TransactionService {
                         request.note(),
                         request.description()
                 ))
+                .receiptImageUrl(cleanOptional(request.receiptImageUrl(), 500))
+                .source(request.source() != null ? request.source() : TransactionSource.MANUAL)
+                .metadata(cleanOptional(request.metadata(), 4000))
                 .transactionTime(txTime)
                 .build();
 
-        return TransactionDto.from(transactionRepository.save(transaction));
+        Transaction saved = transactionRepository.save(transaction);
+
+        if (type == TransactionType.INCOME && allocationRuleService != null) {
+            allocationRuleService.applyRulesForIncome(creator, saved, wallet);
+        }
+
+        return TransactionDto.from(saved);
+    }
+
+    @Transactional
+    public List<TransactionDto> createBatchTransactions(Long userId, List<CreateTransactionRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            throw ApiException.badRequest("Danh sách giao dịch không được để trống");
+        }
+        if (requests.size() > 50) {
+            throw ApiException.badRequest("Chỉ hỗ trợ lưu tối đa 50 giao dịch trong một lần xác nhận");
+        }
+        List<TransactionDto> results = new ArrayList<>(requests.size());
+        for (CreateTransactionRequest req : requests) {
+            results.add(createTransaction(userId, req));
+        }
+        return results;
     }
 
     @Transactional
@@ -177,6 +218,9 @@ public class TransactionService {
             throw ApiException.badRequest("Thiếu thông tin cập nhật giao dịch");
         }
         Transaction tx = requireOwnedTransaction(userId, transactionId);
+        if (tx.getSource() == TransactionSource.AUTO_RULE) {
+            throw ApiException.badRequest("Không thể chỉnh sửa trực tiếp giao dịch phân bổ tự động");
+        }
         if (tx.getStatus() != TransactionStatus.SUCCESS) {
             throw ApiException.badRequest("Chỉ có thể chỉnh sửa giao dịch đang ở trạng thái thành công");
         }
@@ -258,10 +302,18 @@ public class TransactionService {
     @Transactional
     public void deleteTransaction(Long userId, Long transactionId) {
         Transaction tx = requireOwnedTransaction(userId, transactionId);
-        if (tx.getStatus() == TransactionStatus.CANCELLED) {
+        if (tx.getSource() == TransactionSource.AUTO_RULE) {
+            throw ApiException.badRequest(
+                    "Đây là giao dịch phân bổ tự động. Hãy xóa giao dịch thu nhập gốc để hoàn tác tự động."
+            );
+        }
+        if (tx.getStatus() == TransactionStatus.CANCELLED || tx.getStatus() == TransactionStatus.REVERSED) {
             return;
         }
         if (tx.getStatus() == TransactionStatus.SUCCESS) {
+            if (isIncome(tx.getTransactionType()) && allocationRuleService != null) {
+                allocationRuleService.rollbackAllocationsForIncome(tx);
+            }
             Wallet wallet = isExpense(tx.getTransactionType())
                     ? tx.getSourceWallet()
                     : tx.getDestinationWallet();
@@ -331,6 +383,17 @@ public class TransactionService {
         String datePart = txTime.format(CODE_DATE_FORMAT);
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
         return "GD" + datePart + "-" + suffix;
+    }
+
+    private String cleanOptional(String value, int maxLen) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        return trimmed.length() > maxLen ? trimmed.substring(0, maxLen) : trimmed;
     }
 
     private boolean isIncome(TransactionType type) {

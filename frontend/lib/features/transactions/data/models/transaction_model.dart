@@ -38,6 +38,9 @@ class TransactionModel extends TransactionEntity {
     super.categoryId,
     super.categoryName,
     super.categoryType,
+    super.receiptImageUrl,
+    super.source,
+    super.metadata,
   });
 
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
@@ -72,6 +75,9 @@ class TransactionModel extends TransactionEntity {
           json['categoryId'] != null ? _parseInt(json['categoryId']) : null,
       categoryName: categoryName,
       categoryType: categoryType,
+      receiptImageUrl: json['receiptImageUrl']?.toString(),
+      source: TransactionSource.fromApi(json['source']?.toString()),
+      metadata: json['metadata']?.toString(),
     );
   }
 }
