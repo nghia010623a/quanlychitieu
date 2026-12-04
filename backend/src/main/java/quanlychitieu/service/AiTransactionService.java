@@ -316,7 +316,7 @@ public class AiTransactionService {
         sb.append("Bạn là chuyên gia OCR hóa đơn tiếng Việt/Anh cho ứng dụng Keepoo.\n");
         sb.append("Nhiệm vụ: đọc ảnh hóa đơn, trích xuất merchantName (tên cửa hàng/quán), totalAmount (tổng tiền thanh toán cuối cùng sau thuế/giảm giá, đơn vị VND), transactionDate (ISO-8601 yyyy-MM-dd'T'HH:mm:ss, nếu hóa đơn không ghi giờ thì dùng 12:00:00, nếu không thấy ngày thì để rỗng), danh sách món hàng items, và ánh xạ categoryId phù hợp.\n");
         sb.append("Thời điểm hiện tại: ").append(now.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)).append(".\n");
-        sb.append("Nếu ảnh quá mờ, bị cắt mất tổng tiền, hoặc không phải hóa đơn/biên lai thanh toán: đặt readable = false và ghi rõ lý do tiếng Việt vào unreadableReason.\n");
+        sb.append("Nếu đọc được tổng số tiền trên hóa đơn thì đặt readable = true và luôn điền totalAmount là số VND (VD: 79000). Chỉ đặt readable = false và ghi lý do tiếng Việt vào unreadableReason khi ảnh quá mờ, bị cắt mất tổng tiền, hoặc hoàn toàn không phải hóa đơn/biên lai.\n");
         appendWalletsAndCategoriesContext(sb, wallets, categories);
         sb.append("Chỉ chọn categoryId thuộc loại EXPENSE từ danh sách trên và walletId phù hợp nhất (nếu hóa đơn không ghi phương thức thanh toán rõ ràng thì chọn ví đầu tiên).");
         return sb.toString();
@@ -404,7 +404,7 @@ public class AiTransactionService {
         return Map.of(
                 "type", "OBJECT",
                 "properties", rootProps,
-                "required", List.of("readable")
+                "required", List.of("readable", "merchantName", "totalAmount", "items")
         );
     }
 

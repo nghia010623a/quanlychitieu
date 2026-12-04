@@ -32,13 +32,13 @@ public class GeminiClient {
 
     public GeminiClient(
             @Value("${app.ai.gemini.api-key:}") String apiKey,
-            @Value("${app.ai.gemini.model:gemini-2.5-flash}") String model,
+            @Value("${app.ai.gemini.model:gemini-3.5-flash-lite}") String model,
             @Value("${app.ai.gemini.base-url:https://generativelanguage.googleapis.com}") String baseUrl,
             @Value("${app.ai.gemini.timeout-seconds:25}") int timeoutSeconds,
             ObjectMapper objectMapper
     ) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
-        this.model = model == null || model.isBlank() ? "gemini-2.5-flash" : model.trim();
+        this.model = model == null || model.isBlank() ? "gemini-3.5-flash-lite" : model.trim();
         this.baseUrl = baseUrl == null || baseUrl.isBlank()
                 ? "https://generativelanguage.googleapis.com"
                 : baseUrl.replaceAll("/+$", "");
@@ -112,12 +112,13 @@ public class GeminiClient {
 
         try {
             String requestBody = objectMapper.writeValueAsString(payload);
-            String endpoint = baseUrl + "/v1beta/models/" + model + ":generateContent?key=" + apiKey;
+            String endpoint = baseUrl + "/v1beta/models/" + model + ":generateContent";
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
                     .timeout(Duration.ofSeconds(timeoutSeconds))
                     .header("Content-Type", "application/json; charset=utf-8")
+                    .header("x-goog-api-key", apiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(requestBody))
                     .build();
 
@@ -131,16 +132,18 @@ public class GeminiClient {
                 );
             }
             if (status < 200 || status >= 300) {
+                String upstreamDetail = extractUpstreamErrorMessage(response.body());
+                String suffix = upstreamDetail.isEmpty() ? "" : (" Chi tiết: " + upstreamDetail);
                 throw new ApiException(
                         HttpStatus.BAD_GATEWAY,
                         "AI_UPSTREAM_ERROR",
-                        "Dịch vụ Gemini AI trả về lỗi (" + status + "). Vui lòng kiểm tra GEMINI_API_KEY hoặc thử lại sau"
+                        "Dịch vụ Gemini AI trả về lỗi (" + status + "). Vui lòng kiểm tra GEMINI_API_KEY hoặc GEMINI_MODEL." + suffix
                 );
             }
 
             JsonNode root = objectMapper.readTree(response.body());
-            JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
-            if (textNode.isMissingNode() || textNode.asText().isBlank()) {
+            String responseText = extractResponseText(root);
+            if (responseText.isBlank()) {
                 throw new ApiException(
                         HttpStatus.UNPROCESSABLE_ENTITY,
                         "AI_EMPTY_RESPONSE",
@@ -148,7 +151,7 @@ public class GeminiClient {
                 );
             }
 
-            String rawJson = stripCodeFences(textNode.asText());
+            String rawJson = stripCodeFences(responseText);
             return objectMapper.readTree(rawJson);
         } catch (ApiException e) {
             throw e;
@@ -171,6 +174,35 @@ public class GeminiClient {
                     "AI_PARSE_ERROR",
                     "Không thể xử lý phản hồi từ Gemini AI: " + e.getMessage()
             );
+        }
+    }
+
+    private String extractResponseText(JsonNode root) {
+        JsonNode parts = root.path("candidates").path(0).path("content").path("parts");
+        if (parts.isArray()) {
+            for (JsonNode part : parts) {
+                if (part.path("thought").asBoolean(false)) {
+                    continue;
+                }
+                String text = part.path("text").asText("");
+                if (!text.isBlank()) {
+                    return text;
+                }
+            }
+        }
+        return root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+    }
+
+    private String extractUpstreamErrorMessage(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return "";
+        }
+        try {
+            JsonNode node = objectMapper.readTree(responseBody);
+            String msg = node.path("error").path("message").asText("").trim();
+            return msg.length() > 240 ? msg.substring(0, 240) + "..." : msg;
+        } catch (Exception ignored) {
+            return "";
         }
     }
 
