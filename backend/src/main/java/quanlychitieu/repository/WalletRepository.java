@@ -40,5 +40,23 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
             @Param("status") WalletStatus status
     );
 
+    @Query("""
+            SELECT w FROM Wallet w
+            WHERE w.status = :status
+              AND (
+                w.user.userId = :userId
+                OR w.groupId IN (
+                    SELECT gm.group.groupId FROM GroupMember gm
+                    WHERE gm.user.userId = :userId
+                      AND gm.status = quanlychitieu.enums.GroupMemberStatus.ACTIVE
+                )
+              )
+            ORDER BY w.walletType ASC, w.createdAt ASC
+            """)
+    List<Wallet> findAccessibleWallets(
+            @Param("userId") Long userId,
+            @Param("status") WalletStatus status
+    );
+
     List<Wallet> findByUserUserIdAndWalletTypeAndStatus(Long userId, WalletType walletType, WalletStatus walletStatus);
 }

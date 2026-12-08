@@ -8,6 +8,7 @@ import quanlychitieu.entity.Category;
 import quanlychitieu.entity.Transaction;
 import quanlychitieu.entity.Wallet;
 import quanlychitieu.enums.CategoryType;
+import quanlychitieu.enums.TransactionSource;
 import quanlychitieu.enums.TransactionStatus;
 import quanlychitieu.enums.TransactionType;
 
@@ -53,7 +54,10 @@ public final class TransactionDtos {
             String walletName,
             Long categoryId,
             String categoryName,
-            CategoryType categoryType
+            CategoryType categoryType,
+            String receiptImageUrl,
+            TransactionSource source,
+            String metadata
     ) {
         public static TransactionDto from(Transaction tx) {
             Wallet wallet = tx.getTransactionType() == TransactionType.INCOME
@@ -89,7 +93,10 @@ public final class TransactionDtos {
                     wallet != null ? wallet.getWalletName() : null,
                     cat != null ? cat.getCategoryId() : null,
                     cat != null ? cat.getCategoryName() : null,
-                    cat != null ? cat.getCategoryType() : null
+                    cat != null ? cat.getCategoryType() : null,
+                    tx.getReceiptImageUrl(),
+                    tx.getSource() != null ? tx.getSource() : TransactionSource.MANUAL,
+                    tx.getMetadata()
             );
         }
     }
@@ -109,8 +116,35 @@ public final class TransactionDtos {
             String title,
             String note,
             String description,
-            LocalDateTime transactionTime
+            LocalDateTime transactionTime,
+            String receiptImageUrl,
+            TransactionSource source,
+            String metadata
     ) {
+        public CreateTransactionRequest(
+                TransactionType transactionType,
+                Long walletId,
+                Long categoryId,
+                BigDecimal amount,
+                String title,
+                String note,
+                String description,
+                LocalDateTime transactionTime
+        ) {
+            this(
+                    transactionType,
+                    walletId,
+                    categoryId,
+                    amount,
+                    title,
+                    note,
+                    description,
+                    transactionTime,
+                    null,
+                    TransactionSource.MANUAL,
+                    null
+            );
+        }
     }
 
     public record UpdateTransactionRequest(
