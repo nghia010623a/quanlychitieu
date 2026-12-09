@@ -9,4 +9,6 @@ import quanlychitieu.enums.GroupStatus;
 public interface FinanceGroupRepository extends JpaRepository<FinanceGroup, Long> {
     boolean existsByCreatedByUserIdAndGroupNameIgnoreCaseAndStatus(
             Long userId, String groupName, GroupStatus status);
+    boolean existsByCreatedByUserIdAndGroupNameIgnoreCaseAndStatusAndGroupIdNot(
+            Long userId, String groupName, GroupStatus status, Long groupId);
 }

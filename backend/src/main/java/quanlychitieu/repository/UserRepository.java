@@ -1,14 +1,13 @@
 package quanlychitieu.repository;
 
+import java.util.List;
 import java.util.Optional;
-
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-
 import quanlychitieu.entity.User;
 import quanlychitieu.enums.UserStatus;
 import quanlychitieu.enums.UserRole;
@@ -29,6 +28,17 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findFirstByStatusOrderByUserIdAsc(UserStatus status);
 
     Optional<User> findByPhone(String phone);
+
+    @Query("""
+        SELECT u FROM User u
+        WHERE u.userId <> :currentUserId
+          AND u.status = quanlychitieu.enums.UserStatus.ACTIVE
+          AND (u.phone = :keyword OR LOWER(u.email) = LOWER(:keyword))
+    """)
+    List<User> searchByPhoneOrEmail(
+            @Param("currentUserId") Long currentUserId,
+            @Param("keyword") String keyword
+    );
 
     @Query("""
             SELECT u FROM User u
