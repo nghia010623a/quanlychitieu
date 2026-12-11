@@ -27,9 +27,12 @@ public class FriendController {
     private final FriendService friendService;
 
     @GetMapping("/search")
-    public ResponseEntity<List<FriendUserResponse>> search(@RequestParam String phone) {
+    public ResponseEntity<List<FriendUserResponse>> search(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String phone) {
         Long userId = SecurityUtils.requireCurrentUserId();
-        return ResponseEntity.ok(friendService.searchByPhone(userId, phone));
+        String query = (keyword != null && !keyword.isBlank()) ? keyword : phone;
+        return ResponseEntity.ok(friendService.searchUsers(userId, query));
     }
 
     @PostMapping("/requests")

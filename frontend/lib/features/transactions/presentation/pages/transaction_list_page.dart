@@ -15,6 +15,7 @@ import '../../../../core/widgets/app_page_bar.dart';
 import '../../../../core/widgets/app_segmented_tabs.dart';
 import '../../../../core/widgets/app_state_view.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../automation/automation.dart';
 import '../../../wallets/domain/repositories/wallet_repository.dart';
 import '../../domain/entities/transaction.dart';
 import '../../domain/repositories/category_repository.dart';
@@ -31,6 +32,7 @@ class TransactionListPage extends StatefulWidget {
     required this.repository,
     required this.categoryRepository,
     required this.walletRepository,
+    this.aiTransactionDataSource,
     this.showBackButton = false,
     this.onTransactionsChanged,
     this.refreshListenable,
@@ -40,6 +42,7 @@ class TransactionListPage extends StatefulWidget {
   final TransactionRepository repository;
   final CategoryRepository categoryRepository;
   final WalletRepository walletRepository;
+  final AiTransactionDataSource? aiTransactionDataSource;
   final bool showBackButton;
   final VoidCallback? onTransactionsChanged;
   final ValueListenable<int>? refreshListenable;
@@ -349,6 +352,22 @@ class _TransactionListPageState extends State<TransactionListPage> {
               },
             ),
           ),
+          if (widget.aiTransactionDataSource != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+              child: AiQuickInputBar(
+                aiDataSource: widget.aiTransactionDataSource!,
+                walletRepository: widget.walletRepository,
+                categoryRepository: widget.categoryRepository,
+                compact: true,
+                onTransactionsSaved: () {
+                  widget.onTransactionsChanged?.call();
+                  _loadTransactions();
+                },
+              ),
+            ),
+          ],
           if (_filter.hasAdvancedFilters) ...[
             const SizedBox(height: AppSpacing.xs),
             Padding(

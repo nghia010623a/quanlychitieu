@@ -20,6 +20,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import quanlychitieu.enums.TransactionSource;
 import quanlychitieu.enums.TransactionStatus;
 import quanlychitieu.enums.TransactionType;
 
@@ -70,6 +71,17 @@ public class Transaction {
 
     @Column(name = "description", length = 500)
     private String description;
+
+    @Column(name = "receipt_image_url", length = 500)
+    private String receiptImageUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "source", nullable = false)
+    @Builder.Default
+    private TransactionSource source = TransactionSource.MANUAL;
+
+    @Column(name = "metadata", columnDefinition = "json")
+    private String metadata;
 
     @Column(name = "transaction_time", nullable = false)
     @Builder.Default

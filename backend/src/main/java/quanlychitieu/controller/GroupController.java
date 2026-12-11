@@ -2,7 +2,6 @@ package quanlychitieu.controller;
 
 import java.util.List;
 import java.util.Map;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -13,7 +12,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import lombok.RequiredArgsConstructor;
 import quanlychitieu.dto.*;
 import quanlychitieu.security.SecurityUtils;
@@ -123,5 +121,14 @@ public class GroupController {
     public ResponseEntity<List<GroupContributionResponse>> getGroupContributions(@PathVariable Long groupId) {
         Long userId = SecurityUtils.requireCurrentUserId();
         return ResponseEntity.ok(groupService.getGroupContributions(userId, groupId));
+    }
+
+    @PutMapping("/{groupId}")
+    public ResponseEntity<GroupResponse> updateGroup(
+            @PathVariable("groupId") Long groupId,
+            @RequestBody GroupUpdateRequest request
+    ) {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        return ResponseEntity.ok(groupService.updateGroup(userId, groupId, request));
     }
 }

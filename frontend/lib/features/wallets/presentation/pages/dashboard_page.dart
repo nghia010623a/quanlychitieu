@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_page_bar.dart';
 import '../../../../core/widgets/app_state_view.dart';
+import '../../../automation/automation.dart';
 import '../../../transactions/transactions.dart';
 import '../../domain/entities/wallet.dart';
 import '../../domain/repositories/wallet_repository.dart';
@@ -24,6 +25,8 @@ class DashboardPage extends StatefulWidget {
     required this.repository,
     this.transactionRepository,
     this.categoryRepository,
+    this.aiTransactionDataSource,
+    this.allocationRuleDataSource,
     this.onOpenTab,
     this.onTransactionsChanged,
     this.refreshListenable,
@@ -34,6 +37,8 @@ class DashboardPage extends StatefulWidget {
   final WalletRepository repository;
   final TransactionRepository? transactionRepository;
   final CategoryRepository? categoryRepository;
+  final AiTransactionDataSource? aiTransactionDataSource;
+  final AllocationRuleDataSource? allocationRuleDataSource;
   final ValueChanged<int>? onOpenTab;
   final VoidCallback? onTransactionsChanged;
   final ValueListenable<int>? refreshListenable;
@@ -212,7 +217,7 @@ class _DashboardPageState extends State<DashboardPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.page,
-          AppSpacing.lg,
+          AppSpacing.sm,
           AppSpacing.page,
           AppSpacing.lg,
         ),
@@ -223,7 +228,7 @@ class _DashboardPageState extends State<DashboardPage> {
             greeting,
             style: AppTypography.body.copyWith(color: AppColors.slate),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.sm),
           WalletBalanceSummaryCard(
             title: 'Tổng số dư cá nhân',
             amount: summary.totalBalance,
@@ -282,7 +287,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
             ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.xs),
           Row(
             children: [
               _QuickActionTile(
@@ -316,13 +321,13 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.sm),
           _SectionHeader(
             title: 'Giao dịch gần đây',
             actionLabel: 'Xem tất cả',
             onAction: () => widget.onOpenTab?.call(1),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.xs),
           if (summary.recentTransactions.isEmpty)
             AppCard(
               child: Padding(
@@ -361,6 +366,76 @@ class _DashboardPageState extends State<DashboardPage> {
                 ],
               ),
             ),
+          if (widget.aiTransactionDataSource != null &&
+              widget.categoryRepository != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            AiQuickInputBar(
+              aiDataSource: widget.aiTransactionDataSource!,
+              walletRepository: widget.repository,
+              categoryRepository: widget.categoryRepository!,
+              onTransactionsSaved: () {
+                widget.onTransactionsChanged?.call();
+                _loadDashboard();
+              },
+            ),
+          ],
+          if (widget.allocationRuleDataSource != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            AppCard(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AllocationRulesPage(
+                      dataSource: widget.allocationRuleDataSource!,
+                      walletRepository: widget.repository,
+                      showBackButton: true,
+                    ),
+                  ),
+                );
+              },
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySurface,
+                      borderRadius: AppRadii.iconBorder,
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_motion_rounded,
+                      color: AppColors.navy,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Phân bổ thu nhập tự động',
+                          style: AppTypography.cardTitle,
+                        ),
+                        Text(
+                          'Tự động trích % thu nhập vào Quỹ Tiết Kiệm & Quỹ Nhóm',
+                          style: AppTypography.caption,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.slate,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

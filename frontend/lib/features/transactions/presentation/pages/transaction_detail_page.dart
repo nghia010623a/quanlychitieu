@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -285,6 +286,41 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
                   textAlign: TextAlign.center,
                   style: AppTypography.title,
                 ),
+                if (tx.source != TransactionSource.manual) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySurface,
+                      borderRadius: AppRadii.pillBorder,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          tx.source == TransactionSource.ocr
+                              ? Icons.receipt_long_rounded
+                              : (tx.source == TransactionSource.autoRule
+                                  ? Icons.auto_awesome_motion_rounded
+                                  : Icons.auto_awesome_rounded),
+                          size: 14,
+                          color: AppColors.navy,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          tx.source.label,
+                          style: AppTypography.captionSmall.copyWith(
+                            color: AppColors.navy,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (tx.status != TransactionStatus.success) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Container(
@@ -364,12 +400,63 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
               ],
             ),
           ),
+          if (tx.receiptImageUrl != null &&
+              tx.receiptImageUrl!.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.lg),
+            AppCard(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.receipt_long_rounded,
+                        size: 18,
+                        color: AppColors.navy,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        'Ảnh hóa đơn minh chứng',
+                        style: AppTypography.cardTitle,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  ClipRRect(
+                    borderRadius: AppRadii.controlBorder,
+                    child: Image.network(
+                      tx.receiptImageUrl!.startsWith('http')
+                          ? tx.receiptImageUrl!
+                          : '${AppConfig.baseUrl}${tx.receiptImageUrl!}',
+                      height: 220,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        height: 96,
+                        width: double.infinity,
+                        color: AppColors.background,
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Không tải được ảnh hóa đơn (${tx.receiptImageUrl})',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.caption,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (!tx.isEditable) ...[
             const SizedBox(height: AppSpacing.md),
             AppCard(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Text(
-                'Giao dịch loại ${tx.type.label} (${tx.status.label}) không hỗ trợ chỉnh sửa trực tiếp.',
+                tx.source == TransactionSource.autoRule
+                    ? 'Đây là giao dịch phân bổ tự động. Hãy xóa giao dịch thu nhập gốc để hoàn tác tự động.'
+                    : 'Giao dịch loại ${tx.type.label} (${tx.status.label}) không hỗ trợ chỉnh sửa trực tiếp.',
                 style: AppTypography.caption,
               ),
             ),

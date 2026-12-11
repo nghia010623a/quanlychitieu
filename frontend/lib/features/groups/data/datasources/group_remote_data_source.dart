@@ -127,4 +127,19 @@ class GroupRemoteDataSource {
     }
     return [];
   }
+
+  Future<FinanceGroupModel> updateGroup({
+    required int groupId,
+    required String groupName,
+    String purpose = '',
+  }) async {
+    final res = await _client.put(
+      '/api/groups/$groupId',
+      body: {
+        'groupName': groupName,
+        'purpose': purpose,
+      },
+    );
+    return FinanceGroupModel.fromJson(res as Map<String, dynamic>);
+  }
 }

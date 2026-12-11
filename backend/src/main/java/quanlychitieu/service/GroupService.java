@@ -524,4 +524,61 @@ public class GroupService {
                 })
                 .toList();
     }
+
+    @Transactional
+    public GroupResponse updateGroup(Long currentUserId, Long groupId, GroupUpdateRequest request) {
+        if (request == null || request.getGroupName() == null || request.getGroupName().trim().isEmpty()) {
+            throw ApiException.badRequest("Tên quỹ nhóm không được để trống");
+        }
+
+        String groupName = request.getGroupName().trim();
+        if (groupName.length() > 90) {
+            throw ApiException.badRequest("Tên quỹ nhóm không được vượt quá 90 ký tự");
+        }
+
+        String purpose = request.getPurpose() != null ? request.getPurpose().trim() : "";
+        if (purpose.length() > 255) {
+            throw ApiException.badRequest("Mục đích quỹ không được vượt quá 255 ký tự");
+        }
+
+        // Gộp kiểm tra: quỹ tồn tại (404) -> quỹ đang ACTIVE (404) -> user là thành viên ACTIVE (403)
+        GroupMember me = requireActiveMembership(groupId, currentUserId);
+
+        // Chỉ Trưởng quỹ (OWNER) mới được sửa thông tin quỹ
+        if (me.getRole() != GroupRole.OWNER) {
+            throw ApiException.forbidden("Chỉ trưởng quỹ mới có quyền chỉnh sửa quỹ");
+        }
+
+        FinanceGroup group = me.getGroup();
+        Long creatorId = group.getCreatedBy() != null ? group.getCreatedBy().getUserId() : currentUserId;
+        if (financeGroupRepo.existsByCreatedByUserIdAndGroupNameIgnoreCaseAndStatusAndGroupIdNot(
+                creatorId, groupName, GroupStatus.ACTIVE, groupId)) {
+            throw ApiException.badRequest("Bạn đã có một quỹ nhóm đang hoạt động với tên \"" + groupName + "\"");
+        }
+
+        group.setGroupName(groupName);
+        group.setPurpose(purpose);
+        financeGroupRepo.save(group);
+
+        // Đồng bộ lại tên ví nhóm tương ứng
+        Wallet wallet = group.getWallet();
+        if (wallet != null) {
+            wallet.setWalletName("Ví quỹ: " + groupName);
+            walletRepo.save(wallet);
+        }
+
+        long memberCount = groupMemberRepo.countByIdGroupIdAndStatus(groupId, GroupMemberStatus.ACTIVE);
+
+        return GroupResponse.builder()
+                .groupId(group.getGroupId())
+                .walletId(wallet != null ? wallet.getWalletId() : null)
+                .groupName(group.getGroupName())
+                .purpose(group.getPurpose())
+                .balance(wallet != null ? wallet.getBalance() : BigDecimal.ZERO)
+                .currency(wallet != null ? wallet.getCurrency() : "VND")
+                .memberCount(memberCount)
+                .myRole(me.getRole().name())
+                .createdAt(group.getCreatedAt())
+                .build();
+    }
 }

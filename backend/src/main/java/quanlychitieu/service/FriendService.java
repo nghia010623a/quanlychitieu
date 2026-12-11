@@ -3,10 +3,8 @@ package quanlychitieu.service;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import lombok.RequiredArgsConstructor;
 import quanlychitieu.dto.FriendRequestResponse;
 import quanlychitieu.dto.FriendUserResponse;
@@ -29,35 +27,41 @@ public class FriendService {
     private final FriendRequestRepository friendRequestRepo;
 
     @Transactional(readOnly = true)
-    public List<FriendUserResponse> searchByPhone(Long currentUserId, String phoneNumber) {
-        if (phoneNumber == null || phoneNumber.trim().isEmpty()) {
-            return List.of();
-        }
-        Optional<User> userOpt = userRepo.findByPhone(phoneNumber.trim());
-        if (userOpt.isEmpty() || userOpt.get().getUserId().equals(currentUserId)) {
+    public List<FriendUserResponse> searchUsers(Long currentUserId, String keyword) {
+        if (keyword == null || keyword.trim().isEmpty()) {
             return List.of();
         }
 
-        User u = userOpt.get();
-        String relationStatus = "NONE";
-        if (friendshipRepo.existsByIdUserIdAndIdFriendUserId(currentUserId, u.getUserId())) {
-            relationStatus = "FRIEND";
-        } else if (friendRequestRepo.findBySenderUserIdAndReceiverUserId(currentUserId, u.getUserId())
-                .filter(r -> r.getStatus() == FriendRequestStatus.PENDING).isPresent()) {
-            relationStatus = "SENT";
-        } else if (friendRequestRepo.findBySenderUserIdAndReceiverUserId(u.getUserId(), currentUserId)
-                .filter(r -> r.getStatus() == FriendRequestStatus.PENDING).isPresent()) {
-            relationStatus = "RECEIVED";
+        List<User> users = userRepo.searchByPhoneOrEmail(currentUserId, keyword.trim());
+        if(users.isEmpty()) {
+            return List.of();
         }
 
-        return List.of(FriendUserResponse.builder()
-                .userId(u.getUserId())
-                .fullName(u.getFullName())
-                .nickname(u.getNickname())
-                .email(u.getEmail())
-                .phone(u.getPhone())
-                .relationStatus(relationStatus)
-                .build());
+        return users.stream().map(u -> {
+            String relationStatus = "NONE";
+            if(friendshipRepo.existsByIdUserIdAndIdFriendUserId(currentUserId, u.getUserId())) {
+                relationStatus = "FRIEND";
+            } else if(friendRequestRepo.findBySenderUserIdAndReceiverUserId(currentUserId, u.getUserId())
+                    .filter(r -> r.getStatus() == FriendRequestStatus.PENDING).isPresent()) {
+                relationStatus = "SENT";
+            } else if(friendRequestRepo.findBySenderUserIdAndReceiverUserId(u.getUserId(), currentUserId).filter( r -> r.getStatus() == FriendRequestStatus.PENDING).isPresent()) {
+                relationStatus = "RECEIVED";
+            }
+
+            return FriendUserResponse.builder()
+                    .userId(u.getUserId())
+                    .fullName(u.getFullName())
+                    .nickname(u.getNickname())
+                    .email(u.getEmail())
+                    .phone(u.getPhone())
+                    .relationStatus(relationStatus)
+                    .build();
+        }).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<FriendUserResponse> searchFriends(Long currentUserId, String phoneNumber) {
+        return searchUsers(currentUserId, phoneNumber);
     }
 
     @Transactional
