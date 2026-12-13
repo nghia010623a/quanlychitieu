@@ -1,5 +1,6 @@
 package quanlychitieu.repository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.List;
 
@@ -12,4 +13,5 @@ import quanlychitieu.entity.UserSession;
 public interface UserSessionRepository extends JpaRepository<UserSession, Long> {
     Optional<UserSession> findByRefreshTokenAndRevokedAtIsNull(String refreshToken);
     List<UserSession> findAllByUser_UserIdAndRevokedAtIsNull(Long userId);
+    long countByUser_UserIdAndRevokedAtIsNullAndExpiresAtAfter(Long userId, LocalDateTime now);
 }

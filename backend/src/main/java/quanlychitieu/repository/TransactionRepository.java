@@ -35,11 +35,15 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             SELECT t FROM Transaction t
             LEFT JOIN FETCH t.category
             LEFT JOIN FETCH t.createdBy
+            LEFT JOIN FETCH t.sourceWallet
+            LEFT JOIN FETCH t.destinationWallet
             WHERE (:keyword IS NULL OR LOWER(COALESCE(t.description, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(t.transactionCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(t.createdBy.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
               AND (:type IS NULL OR t.transactionType = :type)
               AND (:status IS NULL OR t.status = :status)
+              AND (:start IS NULL OR t.transactionTime >= :start)
+              AND (:end IS NULL OR t.transactionTime < :end)
             ORDER BY t.transactionTime DESC
             """,
             countQuery = """
@@ -49,9 +53,76 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
                 OR LOWER(t.createdBy.nickname) LIKE LOWER(CONCAT('%', :keyword, '%')))
               AND (:type IS NULL OR t.transactionType = :type)
               AND (:status IS NULL OR t.status = :status)
+              AND (:start IS NULL OR t.transactionTime >= :start)
+              AND (:end IS NULL OR t.transactionTime < :end)
             """)
     Page<Transaction> searchAdminTransactions(@Param("keyword") String keyword,
-            @Param("type") TransactionType type, @Param("status") TransactionStatus status, Pageable pageable);
+            @Param("type") TransactionType type,
+            @Param("status") TransactionStatus status,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            Pageable pageable);
+
+    @Query("""
+            SELECT t FROM Transaction t
+            LEFT JOIN FETCH t.category
+            LEFT JOIN FETCH t.createdBy
+            LEFT JOIN FETCH t.sourceWallet
+            LEFT JOIN FETCH t.destinationWallet
+            ORDER BY t.transactionTime DESC
+            """)
+    List<Transaction> findRecentAdminTransactions(Pageable pageable);
+
+    @Query("""
+            SELECT t FROM Transaction t
+            LEFT JOIN FETCH t.category
+            LEFT JOIN FETCH t.sourceWallet
+            LEFT JOIN FETCH t.destinationWallet
+            WHERE t.createdBy.userId = :userId
+            ORDER BY t.transactionTime DESC
+            """)
+    List<Transaction> findRecentByUserId(@Param("userId") Long userId, Pageable pageable);
+
+    long countByCreatedByUserId(Long userId);
+
+    @Query("""
+            SELECT t.category.categoryId, COUNT(t)
+            FROM Transaction t
+            WHERE t.category IS NOT NULL
+            GROUP BY t.category.categoryId
+            """)
+    List<Object[]> countTransactionsByCategory();
+
+    @Query("""
+            SELECT COALESCE(c.categoryName, 'Chưa phân loại'), COALESCE(SUM(t.amount), 0), COUNT(t)
+            FROM Transaction t
+            LEFT JOIN t.category c
+            WHERE t.status = :status
+              AND t.transactionType = :type
+              AND t.transactionTime >= :start
+              AND t.transactionTime < :end
+            GROUP BY c.categoryId, c.categoryName
+            ORDER BY SUM(t.amount) DESC
+            """)
+    List<Object[]> sumAdminByCategoryAndPeriod(
+            @Param("type") TransactionType type,
+            @Param("status") TransactionStatus status,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end);
+
+    @Query("""
+            SELECT t.source, COALESCE(SUM(t.amount), 0), COUNT(t)
+            FROM Transaction t
+            WHERE t.status = :status
+              AND t.transactionTime >= :start
+              AND t.transactionTime < :end
+            GROUP BY t.source
+            ORDER BY COUNT(t) DESC
+            """)
+    List<Object[]> countAdminBySourceAndPeriod(
+            @Param("status") TransactionStatus status,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end);
 
     @Query("SELECT COALESCE(SUM(t.amount), 0) FROM Transaction t WHERE t.status = :status AND t.transactionType = :type AND t.transactionTime >= :start AND t.transactionTime < :end")
     BigDecimal sumAdminByTypeAndPeriod(@Param("type") TransactionType type, @Param("status") TransactionStatus status,

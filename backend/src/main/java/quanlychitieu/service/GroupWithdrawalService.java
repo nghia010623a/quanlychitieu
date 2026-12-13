@@ -50,7 +50,12 @@ public class GroupWithdrawalService {
 
     @Transactional(readOnly = true)
     public List<GroupWithdrawalRequest> pendingForAdmin() {
-        return requests.findByStatusOrderByCreatedAtAsc(WithdrawalStatus.PENDING);
+        return requests.findAdminWithdrawals(WithdrawalStatus.PENDING);
+    }
+
+    @Transactional(readOnly = true)
+    public List<GroupWithdrawalRequest> listForAdmin(WithdrawalStatus status) {
+        return requests.findAdminWithdrawals(status);
     }
 
     @Transactional

@@ -64,4 +64,6 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
     );
 
     List<Wallet> findByUserUserIdAndWalletTypeAndStatus(Long userId, WalletType walletType, WalletStatus walletStatus);
+
+    List<Wallet> findByUserUserIdOrderByCreatedAtAsc(Long userId);
 }

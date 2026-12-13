@@ -195,15 +195,18 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
                         const SizedBox(height: 20),
                         _buildFeatureItem(
                           '01',
-                          'Quản lý tài khoản và quyền truy cập',
+                          'Tổng quan vận hành & báo cáo dòng tiền',
                         ),
                         const SizedBox(height: 14),
                         _buildFeatureItem(
                           '02',
-                          'Theo dõi trạng thái và quyền truy cập',
+                          'Duyệt rút quỹ nhóm & giám sát giao dịch',
                         ),
                         const SizedBox(height: 14),
-                        _buildFeatureItem('03', 'Tổng quan số lượng tài khoản'),
+                        _buildFeatureItem(
+                          '03',
+                          'Quản lý người dùng, phân quyền & danh mục',
+                        ),
                       ],
                     ),
                   ),

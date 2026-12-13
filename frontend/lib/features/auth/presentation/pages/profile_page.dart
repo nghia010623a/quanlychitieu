@@ -431,7 +431,7 @@ class _ProfileWidgetState extends State<ProfileWidget> {
                     child: _buildActionRow(
                       icon: Icons.admin_panel_settings_outlined,
                       title: 'Quản trị hệ thống',
-                      subtitle: 'Quản lý tài khoản người dùng',
+                      subtitle: 'Tổng quan, người dùng, rút quỹ & báo cáo',
                       onTap: () =>
                           Navigator.of(context)
                               .pushNamed(AppRoutes.adminDashboard),
