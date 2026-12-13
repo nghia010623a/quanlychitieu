@@ -13,11 +13,9 @@ class AuthRepo {
     required String nickname,
     required String password,
   }) async {
-    final result = await api.login(
-      identifier: nickname,
-      password: password,
-    );
+    final result = await api.login(identifier: nickname, password: password);
     authSession.saveFromAuthResponse(result);
+    await authSession.persist();
     return result;
   }
 
@@ -34,6 +32,7 @@ class AuthRepo {
       fullName: fullName,
     );
     authSession.saveFromAuthResponse(result);
+    await authSession.persist();
     return result;
   }
 
@@ -46,6 +45,7 @@ class AuthRepo {
       newPassword: newPassword,
     );
     authSession.saveFromAuthResponse(result);
+    await authSession.persist();
   }
 
   Future<AuthUser> updateProfile({
@@ -76,6 +76,7 @@ class AuthRepo {
       // Clear local session even if server logout fails.
     } finally {
       authSession.clear();
+      await authSession.clearPersisted();
     }
   }
 }

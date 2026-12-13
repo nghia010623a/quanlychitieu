@@ -16,6 +16,11 @@ import lombok.RequiredArgsConstructor;
 import quanlychitieu.dto.*;
 import quanlychitieu.security.SecurityUtils;
 import quanlychitieu.service.GroupService;
+import quanlychitieu.service.GroupPaymentService;
+import quanlychitieu.service.GroupWithdrawalService;
+import quanlychitieu.dto.GroupPaymentDtos.WithdrawalRequest;
+import quanlychitieu.entity.GroupWithdrawalRequest;
+import quanlychitieu.exception.ApiException;
 
 @RestController
 @RequestMapping("/api/groups")
@@ -23,6 +28,8 @@ import quanlychitieu.service.GroupService;
 public class GroupController {
 
     private final GroupService groupService;
+    private final GroupPaymentService groupPaymentService;
+    private final GroupWithdrawalService groupWithdrawalService;
 
     @PostMapping
     public ResponseEntity<GroupResponse> createGroup(@RequestBody GroupCreateRequest request) {
@@ -113,14 +120,29 @@ public class GroupController {
     public ResponseEntity<GroupContributionResponse> contributeToGroup(
             @PathVariable Long groupId,
             @RequestBody GroupContributeRequest request) {
-        Long userId = SecurityUtils.requireCurrentUserId();
-        return ResponseEntity.ok(groupService.contributeToGroup(userId, groupId, request));
+        throw ApiException.badRequest("Đóng góp quỹ chỉ được thực hiện bằng mã QR PayOS");
     }
 
     @GetMapping("/{groupId}/contributions")
     public ResponseEntity<List<GroupContributionResponse>> getGroupContributions(@PathVariable Long groupId) {
         Long userId = SecurityUtils.requireCurrentUserId();
         return ResponseEntity.ok(groupService.getGroupContributions(userId, groupId));
+    }
+
+    @PostMapping("/{groupId}/withdrawals")
+    public ResponseEntity<?> requestWithdrawal(@PathVariable Long groupId, @RequestBody WithdrawalRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(toWithdrawalResponse(groupWithdrawalService.request(SecurityUtils.requireCurrentUserId(), groupId, request)));
+    }
+
+    @GetMapping("/{groupId}/withdrawals")
+    public ResponseEntity<?> getWithdrawals(@PathVariable Long groupId) {
+        return ResponseEntity.ok(groupWithdrawalService.listForGroup(SecurityUtils.requireCurrentUserId(), groupId).stream().map(this::toWithdrawalResponse).toList());
+    }
+
+    private Map<String, Object> toWithdrawalResponse(GroupWithdrawalRequest r) {
+        return Map.of("withdrawalId", r.getWithdrawalId(), "groupId", r.getGroup().getGroupId(), "amount", r.getAmount(),
+                "bankName", r.getBankName(), "accountNumber", r.getAccountNumber(), "accountName", r.getAccountName(),
+                "status", r.getStatus().name(), "note", r.getNote() == null ? "" : r.getNote(), "adminNote", r.getAdminNote() == null ? "" : r.getAdminNote(), "createdAt", r.getCreatedAt() == null ? "" : r.getCreatedAt().toString());
     }
 
     @PutMapping("/{groupId}")

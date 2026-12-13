@@ -91,10 +91,11 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
           status: _transactionStatus,
           page: _transactionPage,
         ),
-        _ => await widget.repository.getReports(
+        4 => await widget.repository.getReports(
           from: _reportFrom,
           to: _reportTo,
         ),
+        _ => await widget.repository.getPendingWithdrawals(),
       };
       if (mounted) setState(() => _sectionData = value);
     } catch (error) {
@@ -311,13 +312,24 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
             icon: Icon(Icons.bar_chart_outlined),
             label: 'Báo cáo',
           ),
+          NavigationDestination(
+            icon: Icon(Icons.account_balance_outlined),
+            label: 'Rút quỹ',
+          ),
         ],
       ),
     );
   }
 
   Widget _buildSectionPage() {
-    final titles = ['Tổng quan', '', 'Danh mục', 'Giao dịch', 'Báo cáo'];
+    final titles = [
+      'Tổng quan',
+      '',
+      'Danh mục',
+      'Giao dịch',
+      'Báo cáo',
+      'Rút quỹ',
+    ];
     final title = titles[_selectedSection];
     return SafeArea(
       child: RefreshIndicator(
@@ -347,6 +359,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
               if (_selectedSection == 2) _categoryPanel(_sectionData),
               if (_selectedSection == 3) _transactionPanel(_sectionData),
               if (_selectedSection == 4) _reportPanel(_sectionData),
+              if (_selectedSection == 5) _withdrawalPanel(_sectionData),
             ],
           ],
         ),
@@ -491,6 +504,14 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                         DropdownMenuItem(value: 'ALL', child: Text('Tất cả')),
                         DropdownMenuItem(value: 'INCOME', child: Text('Thu')),
                         DropdownMenuItem(value: 'EXPENSE', child: Text('Chi')),
+                        DropdownMenuItem(
+                          value: 'WITHDRAW',
+                          child: Text('Rút quỹ'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'GROUP_CONTRIBUTION',
+                          child: Text('Đóng góp quỹ'),
+                        ),
                       ],
                       onChanged: (v) {
                         _transactionType = v ?? 'ALL';
@@ -548,7 +569,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 ),
               ),
               subtitle: Text(
-                '${item['owner']} · ${item['category']} · ${item['time']}',
+                '${item['type']} · ${item['source']} · ${item['owner']} · ${item['category']} · ${item['time']}',
               ),
               trailing: Text(
                 '${item['amount']}',
@@ -667,6 +688,81 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         if (report['series'] is List) _reportChart(report['series'] as List),
       ],
     );
+  }
+
+  Widget _withdrawalPanel(dynamic data) {
+    final items = data is List ? data : const [];
+    return Column(
+      children: [
+        if (items.isEmpty)
+          const AppCard(
+            child: ListTile(
+              leading: Icon(
+                Icons.check_circle_outline,
+                color: AppColors.success,
+              ),
+              title: Text('Không có yêu cầu rút quỹ chờ xử lý'),
+            ),
+          ),
+        for (final item in items)
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Yêu cầu #${item['withdrawalId']} · Quỹ #${item['groupId']}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Số tiền: ${item['amount']} ₫',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  '${item['bankName']} · ${item['accountNumber']} · ${item['accountName']}',
+                  style: const TextStyle(color: AppColors.slate),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => _decideWithdrawal(item, false),
+                      child: const Text('Từ chối'),
+                    ),
+                    FilledButton(
+                      onPressed: () => _decideWithdrawal(item, true),
+                      child: const Text('Đã chuyển & duyệt'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _decideWithdrawal(dynamic item, bool approved) async {
+    try {
+      await widget.repository.decideWithdrawal(
+        int.parse('${item['withdrawalId']}'),
+        approved: approved,
+      );
+      await _loadSection(5);
+      if (mounted) {
+        _message(
+          approved
+              ? 'Đã duyệt yêu cầu rút quỹ.'
+              : 'Đã từ chối yêu cầu rút quỹ.',
+        );
+      }
+    } catch (error) {
+      if (mounted) _message(_errorText(error), isError: true);
+    }
   }
 
   Widget _reportChart(List series) => AppCard(

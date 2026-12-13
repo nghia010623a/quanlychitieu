@@ -62,6 +62,7 @@ public class SecurityConfig {
                                 "/api/auth/refresh",
                                 "/api/auth/logout",
                                 "/api/auth/register",
+                                "/api/payments/payos/webhook",
                                 "/api/public/**",
 //                                "/api/friends/**",
 //                                "/api/groups/**",

@@ -46,15 +46,24 @@ class FinanceGroupModel {
       groupName: (json['groupName'] ?? '').toString(),
       purpose: json['purpose']?.toString(),
       categoryName: (json['categoryName'] ?? 'Quỹ chung').toString(),
-      memberCount: (json['memberCount'] as num?)?.toInt() ?? (rawMembers?.length ?? 1),
+      memberCount:
+          (json['memberCount'] as num?)?.toInt() ?? (rawMembers?.length ?? 1),
       balance: (json['balance'] as num?)?.toDouble() ?? 0.0,
       targetAmount: (json['targetAmount'] as num?)?.toDouble() ?? 0.0,
-      deadline: json['deadline'] != null ? DateTime.tryParse(json['deadline'].toString()) : null,
+      deadline: json['deadline'] != null
+          ? DateTime.tryParse(json['deadline'].toString())
+          : null,
       status: (json['status'] ?? 'ACTIVE').toString(),
       myRole: (json['myRole'] ?? 'MEMBER').toString(),
-      createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'].toString())
+          : null,
       members: rawMembers != null
-          ? rawMembers.map((e) => GroupMemberModel.fromJson(e as Map<String, dynamic>)).toList()
+          ? rawMembers
+                .map(
+                  (e) => GroupMemberModel.fromJson(e as Map<String, dynamic>),
+                )
+                .toList()
           : const [],
     );
   }
@@ -94,7 +103,9 @@ class GroupMemberModel {
       phone: (json['phone'] ?? '').toString(),
       role: (json['role'] ?? 'MEMBER').toString(),
       status: (json['status'] ?? 'ACTIVE').toString(),
-      joinedAt: json['joinedAt'] != null ? DateTime.tryParse(json['joinedAt'].toString()) : null,
+      joinedAt: json['joinedAt'] != null
+          ? DateTime.tryParse(json['joinedAt'].toString())
+          : null,
       contributedAmount: (json['contributedAmount'] as num?)?.toDouble() ?? 0.0,
     );
   }
@@ -116,8 +127,12 @@ class GroupMemberListModel {
     final rawPending = (json['pendingInvites'] as List?) ?? const [];
     return GroupMemberListModel(
       myRole: (json['myRole'] ?? 'MEMBER').toString(),
-      members: rawMembers.map((e) => GroupMemberModel.fromJson(e as Map<String, dynamic>)).toList(),
-      pendingInvites: rawPending.map((e) => GroupMemberModel.fromJson(e as Map<String, dynamic>)).toList(),
+      members: rawMembers
+          .map((e) => GroupMemberModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      pendingInvites: rawPending
+          .map((e) => GroupMemberModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 }
@@ -131,6 +146,7 @@ class GroupContributionModel {
   final double amount;
   final String? description;
   final String status;
+  final String transactionType;
   final double? newPersonalBalance;
   final double? newGroupBalance;
   final DateTime transactionTime;
@@ -144,6 +160,7 @@ class GroupContributionModel {
     required this.amount,
     this.description,
     this.status = 'SUCCESS',
+    this.transactionType = 'GROUP_CONTRIBUTION',
     this.newPersonalBalance,
     this.newGroupBalance,
     required this.transactionTime,
@@ -159,9 +176,13 @@ class GroupContributionModel {
       amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
       description: json['description']?.toString(),
       status: (json['status'] ?? 'SUCCESS').toString(),
+      transactionType: (json['transactionType'] ?? 'GROUP_CONTRIBUTION')
+          .toString(),
       newPersonalBalance: (json['newPersonalBalance'] as num?)?.toDouble(),
       newGroupBalance: (json['newGroupBalance'] as num?)?.toDouble(),
-      transactionTime: DateTime.tryParse(json['transactionTime']?.toString() ?? '') ?? DateTime.now(),
+      transactionTime:
+          DateTime.tryParse(json['transactionTime']?.toString() ?? '') ??
+          DateTime.now(),
     );
   }
 }
@@ -202,7 +223,9 @@ class GroupInviteModel {
       invitedByUserId: (json['invitedByUserId'] as num?)?.toInt(),
       invitedByName: (json['invitedByName'] ?? 'Thành viên nhóm').toString(),
       invitedByNickname: json['invitedByNickname']?.toString(),
-      invitedAt: json['invitedAt'] != null ? DateTime.tryParse(json['invitedAt'].toString()) : null,
+      invitedAt: json['invitedAt'] != null
+          ? DateTime.tryParse(json['invitedAt'].toString())
+          : null,
     );
   }
 }
@@ -222,8 +245,12 @@ class PersonalWalletOptionModel {
 
   factory PersonalWalletOptionModel.fromJson(Map<String, dynamic> json) {
     return PersonalWalletOptionModel(
-      walletId: (json['walletId'] as num?)?.toInt() ?? (json['id'] as num?)?.toInt() ?? 0,
-      walletName: (json['walletName'] ?? json['name'] ?? 'Ví cá nhân').toString(),
+      walletId:
+          (json['walletId'] as num?)?.toInt() ??
+          (json['id'] as num?)?.toInt() ??
+          0,
+      walletName: (json['walletName'] ?? json['name'] ?? 'Ví cá nhân')
+          .toString(),
       balance: (json['balance'] as num?)?.toDouble() ?? 0.0,
       currency: (json['currency'] ?? 'VND').toString(),
     );

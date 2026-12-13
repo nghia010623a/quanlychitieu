@@ -1,0 +1,40 @@
+CREATE TABLE IF NOT EXISTS group_payments (
+    payment_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    group_id BIGINT NOT NULL,
+    contributor_id BIGINT NOT NULL,
+    order_code BIGINT NOT NULL,
+    amount DECIMAL(18,2) NOT NULL,
+    description VARCHAR(255),
+    payment_link_id VARCHAR(100),
+    checkout_url VARCHAR(500),
+    qr_code TEXT,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    webhook_payload JSON,
+    paid_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_group_payment_order_code UNIQUE (order_code),
+    CONSTRAINT fk_group_payment_group FOREIGN KEY (group_id) REFERENCES finance_groups(group_id),
+    CONSTRAINT fk_group_payment_user FOREIGN KEY (contributor_id) REFERENCES users(user_id),
+    INDEX idx_group_payments_group_status (group_id, status)
+);
+
+CREATE TABLE IF NOT EXISTS group_withdrawal_requests (
+    withdrawal_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    group_id BIGINT NOT NULL,
+    requested_by BIGINT NOT NULL,
+    processed_by BIGINT NULL,
+    amount DECIMAL(18,2) NOT NULL,
+    bank_name VARCHAR(100) NOT NULL,
+    account_number VARCHAR(50) NOT NULL,
+    account_name VARCHAR(150) NOT NULL,
+    note VARCHAR(500),
+    admin_note VARCHAR(500),
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    processed_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_group_withdraw_group FOREIGN KEY (group_id) REFERENCES finance_groups(group_id),
+    CONSTRAINT fk_group_withdraw_requester FOREIGN KEY (requested_by) REFERENCES users(user_id),
+    CONSTRAINT fk_group_withdraw_processor FOREIGN KEY (processed_by) REFERENCES users(user_id),
+    INDEX idx_group_withdraw_status_created (status, created_at),
+    INDEX idx_group_withdraw_group_created (group_id, created_at)
+);

@@ -427,9 +427,8 @@ public class GroupService {
             return List.of();
         }
 
-        return transactionRepo
-                .findByDestinationWalletWalletIdAndTransactionTypeOrderByTransactionTimeDesc(
-                        groupWallet.getWalletId(), TransactionType.GROUP_CONTRIBUTION)
+        return transactionRepo.findGroupFundHistory(
+                        groupWallet.getWalletId(), TransactionType.GROUP_CONTRIBUTION, TransactionType.WITHDRAW)
                 .stream()
                 .map(tx -> {
                     User contributor = tx.getCreatedBy();
@@ -442,6 +441,7 @@ public class GroupService {
                             .amount(tx.getAmount())
                             .description(tx.getDescription())
                             .status(tx.getStatus().name())
+                            .transactionType(tx.getTransactionType().name())
                             .transactionTime(tx.getTransactionTime())
                             .build();
                 })

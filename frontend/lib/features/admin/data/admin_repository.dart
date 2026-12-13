@@ -155,6 +155,18 @@ class AdminRepository {
       },
     ),
   );
+  Future<List<Map<String, dynamic>>> getPendingWithdrawals() async =>
+      _asList(await apiClient.get('/api/admin/group-withdrawals'));
+  Future<Map<String, dynamic>> decideWithdrawal(
+    int id, {
+    required bool approved,
+    String? note,
+  }) async => _asMap(
+    await apiClient.patch(
+      '/api/admin/group-withdrawals/$id',
+      body: {'approved': approved, 'note': note},
+    ),
+  );
 }
 
 Map<String, dynamic> _asMap(dynamic value) {

@@ -17,6 +17,7 @@ public class GroupContributionResponse {
     private BigDecimal amount;
     private String description;
     private String status;
+    private String transactionType;
     private BigDecimal newPersonalBalance;
     private BigDecimal newGroupBalance;
     private LocalDateTime transactionTime;

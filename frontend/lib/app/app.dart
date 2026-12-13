@@ -9,7 +9,7 @@ import 'router/app_routes.dart';
 class KeepooApp extends StatefulWidget {
   const KeepooApp({
     this.dependencies,
-    this.useDevicePreview = true,
+    this.useDevicePreview = false,
     super.key,
   });
 

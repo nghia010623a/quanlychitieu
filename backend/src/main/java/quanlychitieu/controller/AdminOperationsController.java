@@ -154,6 +154,8 @@ public class AdminOperationsController {
         return Map.of("id", t.getTransactionId(), "code", t.getTransactionCode(), "type", t.getTransactionType().name(),
                 "amount", t.getAmount(), "description", t.getDescription() == null ? "" : t.getDescription(),
                 "status", t.getStatus().name(), "time", t.getTransactionTime().toString(),
-                "owner", t.getCreatedBy().getNickname(), "category", t.getCategory() == null ? "Chưa phân loại" : t.getCategory().getCategoryName());
+                "owner", t.getCreatedBy().getNickname(),
+                "source", t.getSource() == null ? "MANUAL" : t.getSource().name(),
+                "category", t.getCategory() == null ? "Chưa phân loại" : t.getCategory().getCategoryName());
     }
 }

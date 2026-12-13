@@ -152,4 +152,16 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     List<Transaction> findByDestinationWalletWalletIdAndTransactionTypeOrderByTransactionTimeDesc(
             Long destinationWalletId, TransactionType transactionType
     );
+
+    @Query("""
+            SELECT t FROM Transaction t
+            LEFT JOIN FETCH t.createdBy
+            WHERE (t.destinationWallet.walletId = :walletId AND t.transactionType = :contribution)
+               OR (t.sourceWallet.walletId = :walletId AND t.transactionType = :withdraw)
+            ORDER BY t.transactionTime DESC, t.transactionId DESC
+            """)
+    List<Transaction> findGroupFundHistory(
+            @Param("walletId") Long walletId,
+            @Param("contribution") TransactionType contribution,
+            @Param("withdraw") TransactionType withdraw);
 }

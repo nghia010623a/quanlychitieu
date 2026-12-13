@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import 'dart:async';
+
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../data/datasources/group_remote_data_source.dart';
 import '../../data/models/group_models.dart';
 import '../widgets/group_top_bar.dart';
-import '../widgets/group_wallet_picker_sheet.dart';
 import '../widgets/keepoo_background.dart';
 
 class GroupContributePage extends StatefulWidget {
@@ -30,12 +33,10 @@ class _GroupContributePageState extends State<GroupContributePage> {
   final _amountCtrl = TextEditingController(text: '500000');
   final _noteCtrl = TextEditingController();
 
-  List<PersonalWalletOptionModel> _personalWallets = [];
-  int _selectedWalletIndex = 0;
-  bool _isLoadingWallets = true;
-
   final List<double> _quickAmounts = const [100000, 200000, 500000, 1000000];
   bool _isSubmitting = false;
+  Timer? _paymentTimer;
+  bool _closingPaymentDialog = false;
 
   static const Color _errorRed = Color(0xFFC94A4A);
 
@@ -43,21 +44,7 @@ class _GroupContributePageState extends State<GroupContributePage> {
   void initState() {
     super.initState();
     _groupDataSource = widget.groupDataSource ?? GroupRemoteDataSource();
-    _loadWallets();
-  }
-
-  Future<void> _loadWallets() async {
-    try {
-      final wallets = await _groupDataSource.getPersonalWallets();
-      if (!mounted) return;
-      setState(() {
-        _personalWallets = wallets;
-        _isLoadingWallets = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _isLoadingWallets = false);
-    }
+    // Góp quỹ chỉ thực hiện qua QR PayOS; không trừ ví cá nhân trên app.
   }
 
   double get _enteredAmount {
@@ -65,16 +52,8 @@ class _GroupContributePageState extends State<GroupContributePage> {
     return double.tryParse(clean) ?? 0.0;
   }
 
-  PersonalWalletOptionModel? get _selectedWallet =>
-      _personalWallets.isNotEmpty && _selectedWalletIndex < _personalWallets.length
-          ? _personalWallets[_selectedWalletIndex]
-          : null;
-
-  double get _walletBalance => _selectedWallet?.balance ?? 0.0;
-  String get _walletName => _selectedWallet?.walletName ?? 'Ví cá nhân mặc định';
-
-  bool get _isInsufficient => _selectedWallet != null && _enteredAmount > _walletBalance;
-  bool get _canConfirm => _enteredAmount > 0 && !_isInsufficient && !_isSubmitting;
+  bool get _isInsufficient => false;
+  bool get _canConfirm => _enteredAmount >= 1000 && !_isSubmitting;
 
   void _selectQuickAmount(double val) {
     final raw = val.toInt().toString();
@@ -92,38 +71,21 @@ class _GroupContributePageState extends State<GroupContributePage> {
     });
   }
 
-  Future<void> _showWalletPicker() async {
-    if (_personalWallets.isEmpty) return;
-    final pickedIndex = await showGroupWalletPickerSheet(
-      context,
-      wallets: _personalWallets,
-      selectedIndex: _selectedWalletIndex,
-    );
-    if (pickedIndex != null && mounted) {
-      setState(() => _selectedWalletIndex = pickedIndex);
-    }
-  }
-
   Future<void> _confirmContribute() async {
     if (!_canConfirm) return;
     setState(() => _isSubmitting = true);
     try {
-      final note = _noteCtrl.text.trim();
-      await _groupDataSource.contributeToGroup(
+      final payment = await _groupDataSource.createPayosContribution(
         widget.group.groupId,
-        sourceWalletId: _selectedWallet?.walletId,
         amount: _enteredAmount,
-        note: note,
+        note: _noteCtrl.text.trim(),
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đóng góp vào quỹ thành công!')),
-        );
-        Navigator.pop(context, _enteredAmount);
-      }
+      if (mounted) await _showPaymentQr(payment);
     } catch (e) {
       if (mounted) {
-        final msg = e is ApiException ? e.message : 'Đóng góp thất bại, vui lòng thử lại';
+        final msg = e is ApiException
+            ? e.message
+            : 'Đóng góp thất bại, vui lòng thử lại';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg), backgroundColor: _errorRed),
         );
@@ -135,16 +97,106 @@ class _GroupContributePageState extends State<GroupContributePage> {
 
   @override
   void dispose() {
+    _paymentTimer?.cancel();
     _amountCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
   }
 
+  Future<void> _showPaymentQr(Map<String, dynamic> payment) async {
+    final paymentId = int.tryParse('${payment['paymentId']}');
+    final qr = '${payment['qrCode'] ?? ''}';
+    if (paymentId == null || qr.isEmpty) {
+      throw const FormatException('PayOS không trả về mã QR');
+    }
+    _closingPaymentDialog = false;
+    var completed = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        _paymentTimer?.cancel();
+        _paymentTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
+          try {
+            final status = await _groupDataSource.getPayosPaymentStatus(
+              widget.group.groupId,
+              paymentId,
+            );
+            if (status['status'] == 'PAID' &&
+                dialogContext.mounted &&
+                !_closingPaymentDialog) {
+              completed = true;
+              _closingPaymentDialog = true;
+              _paymentTimer?.cancel();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              });
+            }
+          } catch (_) {}
+        });
+        return AlertDialog(
+          title: const Text('Quét QR để góp quỹ'),
+          content: SizedBox(
+            width: 280,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                QrImageView(
+                  data: qr,
+                  size: 230,
+                  eyeStyle: const QrEyeStyle(
+                    eyeShape: QrEyeShape.square,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Số tiền: ${CurrencyFormatter.formatVnd(_enteredAmount)}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.navy,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Sau khi chuyển khoản, màn hình sẽ tự cập nhật khi PayOS xác nhận.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                _paymentTimer?.cancel();
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Đóng'),
+            ),
+          ],
+        );
+      },
+    );
+    _paymentTimer?.cancel();
+    if (completed && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PayOS đã xác nhận đóng góp thành công!')),
+      );
+      Navigator.pop(context, _enteredAmount);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final target = widget.group.targetAmount;
-    final remaining = (target - widget.currentGroupBalance).clamp(0.0, double.infinity);
-    final progress = target > 0 ? (widget.currentGroupBalance / target).clamp(0.0, 1.0) : 0.0;
+    final remaining = (target - widget.currentGroupBalance).clamp(
+      0.0,
+      double.infinity,
+    );
+    final progress = target > 0
+        ? (widget.currentGroupBalance / target).clamp(0.0, 1.0)
+        : 0.0;
     final afterBalance = widget.currentGroupBalance + _enteredAmount;
 
     return Scaffold(
@@ -197,7 +249,8 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         widget.group.groupName,
@@ -230,9 +283,10 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                   value: progress,
                                   minHeight: 6,
                                   backgroundColor: AppColors.progressTrack,
-                                  valueColor: const AlwaysStoppedAnimation<Color>(
-                                    Color(0xFF3699ED),
-                                  ),
+                                  valueColor:
+                                      const AlwaysStoppedAnimation<Color>(
+                                        Color(0xFF3699ED),
+                                      ),
                                 ),
                               ),
                             ],
@@ -244,10 +298,14 @@ class _GroupContributePageState extends State<GroupContributePage> {
                         duration: const Duration(milliseconds: 180),
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: _isInsufficient ? const Color(0xFFFFFAFA) : AppColors.white,
+                          color: _isInsufficient
+                              ? const Color(0xFFFFFAFA)
+                              : AppColors.white,
                           borderRadius: BorderRadius.circular(22),
                           border: Border.all(
-                            color: _isInsufficient ? _errorRed : const Color(0xFFEEF2F6),
+                            color: _isInsufficient
+                                ? _errorRed
+                                : const Color(0xFFEEF2F6),
                             width: _isInsufficient ? 1.4 : 1,
                           ),
                           boxShadow: const [
@@ -289,7 +347,8 @@ class _GroupContributePageState extends State<GroupContributePage> {
                               children: [
                                 Expanded(
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
                                     textBaseline: TextBaseline.alphabetic,
                                     children: [
                                       Flexible(
@@ -300,8 +359,11 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                             autocorrect: false,
                                             enableSuggestions: false,
                                             inputFormatters: [
-                                              FilteringTextInputFormatter.digitsOnly,
-                                              LengthLimitingTextInputFormatter(12),
+                                              FilteringTextInputFormatter
+                                                  .digitsOnly,
+                                              LengthLimitingTextInputFormatter(
+                                                12,
+                                              ),
                                             ],
                                             onChanged: (_) => setState(() {}),
                                             style: TextStyle(
@@ -317,7 +379,9 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                               contentPadding: EdgeInsets.zero,
                                               border: InputBorder.none,
                                               hintText: '0',
-                                              hintStyle: TextStyle(color: Color(0xFFCBD5E1)),
+                                              hintStyle: TextStyle(
+                                                color: Color(0xFFCBD5E1),
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -360,14 +424,22 @@ class _GroupContributePageState extends State<GroupContributePage> {
                             if (_isInsufficient) ...[
                               const SizedBox(height: 10),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 7,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFEE2E2).withValues(alpha: 0.55),
+                                  color: const Color(0xFFFEE2E2)
+                                      .withValues(alpha: 0.55),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: const Row(
                                   children: [
-                                    Icon(Icons.info_outline_rounded, size: 16, color: _errorRed),
+                                    Icon(
+                                      Icons.info_outline_rounded,
+                                      size: 16,
+                                      color: _errorRed,
+                                    ),
                                     SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
@@ -385,25 +457,38 @@ class _GroupContributePageState extends State<GroupContributePage> {
                             ],
                             const SizedBox(height: 16),
                             Row(
-                              children: List.generate(_quickAmounts.length, (i) {
+                              children: List.generate(_quickAmounts.length, (
+                                i,
+                              ) {
                                 final amt = _quickAmounts[i];
                                 final isSelected = _enteredAmount == amt;
-                                final label = CurrencyFormatter.formatVnd(amt, withSymbol: false);
+                                final label = CurrencyFormatter.formatVnd(
+                                  amt,
+                                  withSymbol: false,
+                                );
                                 return Expanded(
                                   child: Padding(
                                     padding: EdgeInsets.only(
-                                      right: i < _quickAmounts.length - 1 ? 6 : 0,
+                                      right: i < _quickAmounts.length - 1
+                                          ? 6
+                                          : 0,
                                     ),
                                     child: GestureDetector(
                                       onTap: () => _selectQuickAmount(amt),
                                       child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 150),
-                                        padding: const EdgeInsets.symmetric(vertical: 8),
+                                        duration: const Duration(
+                                          milliseconds: 150,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 8,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: isSelected
                                               ? AppColors.primary
                                               : AppColors.primarySoft,
-                                          borderRadius: BorderRadius.circular(16),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
                                         ),
                                         alignment: Alignment.center,
                                         child: Text(
@@ -412,8 +497,9 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             fontSize: 11.5,
-                                            fontWeight:
-                                            isSelected ? FontWeight.w800 : FontWeight.w600,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
                                             color: AppColors.navy,
                                           ),
                                         ),
@@ -429,7 +515,7 @@ class _GroupContributePageState extends State<GroupContributePage> {
                       const SizedBox(height: 16),
                       InkWell(
                         borderRadius: BorderRadius.circular(20),
-                        onTap: _showWalletPicker,
+                        onTap: null,
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
@@ -447,7 +533,7 @@ class _GroupContributePageState extends State<GroupContributePage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text(
-                                'Nguồn tiền',
+                                'Phương thức thanh toán',
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
@@ -455,9 +541,7 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              _isLoadingWallets
-                                  ? const LinearProgressIndicator(color: AppColors.primary)
-                                  : Row(
+                              Row(
                                 children: [
                                   Container(
                                     width: 44,
@@ -467,7 +551,7 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     child: const Icon(
-                                      Icons.account_balance_wallet_outlined,
+                                      Icons.qr_code_2_rounded,
                                       color: Color(0xFF3699ED),
                                       size: 21,
                                     ),
@@ -475,10 +559,11 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          _walletName,
+                                          'Quét mã QR PayOS',
                                           style: const TextStyle(
                                             fontSize: 14.5,
                                             fontWeight: FontWeight.w800,
@@ -487,11 +572,7 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
-                                          _selectedWallet == null
-                                              ? 'Hệ thống tự động trừ ví cá nhân hoạt động'
-                                              : _isInsufficient
-                                              ? 'Số dư: ${CurrencyFormatter.formatVnd(_walletBalance)} · không đủ'
-                                              : 'Số dư khả dụng: ${CurrencyFormatter.formatVnd(_walletBalance)}',
+                                          'Tiền chỉ được cộng sau khi PayOS xác nhận webhook',
                                           style: TextStyle(
                                             fontSize: 12,
                                             color: _isInsufficient
@@ -505,25 +586,6 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                       ],
                                     ),
                                   ),
-                                  if (_personalWallets.length > 1)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primarySoft,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const Text(
-                                        'Đổi ví',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.navy,
-                                        ),
-                                      ),
-                                    ),
                                 ],
                               ),
                             ],
@@ -556,7 +618,10 @@ class _GroupContributePageState extends State<GroupContributePage> {
                           controller: _noteCtrl,
                           decoration: InputDecoration(
                             hintText: 'Ví dụ: Góp tiền thuê homestay',
-                            hintStyle: const TextStyle(color: AppColors.muted, fontSize: 13.5),
+                            hintStyle: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 13.5,
+                            ),
                             prefixIcon: const Icon(
                               Icons.edit_note_rounded,
                               color: AppColors.muted,
@@ -599,7 +664,10 @@ class _GroupContributePageState extends State<GroupContributePage> {
                           onPressed: () => Navigator.pop(context),
                           child: const Text(
                             'Hủy',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ),
@@ -611,9 +679,12 @@ class _GroupContributePageState extends State<GroupContributePage> {
                         height: 50,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                            _canConfirm ? AppColors.primary : AppColors.disabledSurface,
-                            foregroundColor: _canConfirm ? AppColors.navy : AppColors.muted,
+                            backgroundColor: _canConfirm
+                                ? AppColors.primary
+                                : AppColors.disabledSurface,
+                            foregroundColor: _canConfirm
+                                ? AppColors.navy
+                                : AppColors.muted,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(25),
@@ -622,21 +693,23 @@ class _GroupContributePageState extends State<GroupContributePage> {
                           onPressed: _canConfirm ? _confirmContribute : null,
                           child: _isSubmitting
                               ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.navy,
-                            ),
-                          )
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.navy,
+                                  ),
+                                )
                               : Text(
-                            'Xác nhận góp',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: _canConfirm ? AppColors.navy : AppColors.muted,
-                            ),
-                          ),
+                                  'Xác nhận góp',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: _canConfirm
+                                        ? AppColors.navy
+                                        : AppColors.muted,
+                                  ),
+                                ),
                         ),
                       ),
                     ),

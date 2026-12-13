@@ -4,5 +4,7 @@ public enum TransactionSource {
     MANUAL,
     NLP,
     OCR,
-    AUTO_RULE
+    AUTO_RULE,
+    PAYOS,
+    GROUP_WITHDRAWAL
 }

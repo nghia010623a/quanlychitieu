@@ -1043,10 +1043,9 @@
 //   }
 // }
 
-
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -1185,14 +1184,99 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
     _reloadAll();
   }
 
+  Future<void> _requestWithdrawal() async {
+    final amount = TextEditingController();
+    final bank = TextEditingController();
+    final account = TextEditingController();
+    final owner = TextEditingController();
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Yêu cầu rút quỹ'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Số dư hiện tại: ${CurrencyFormatter.formatVnd(_group.balance)}',
+                style: const TextStyle(color: AppColors.slate),
+              ),
+              TextField(
+                controller: amount,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Số tiền muốn rút',
+                ),
+              ),
+              TextField(
+                controller: bank,
+                decoration: const InputDecoration(labelText: 'Ngân hàng'),
+              ),
+              TextField(
+                controller: account,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Số tài khoản'),
+              ),
+              TextField(
+                controller: owner,
+                decoration: const InputDecoration(
+                  labelText: 'Tên chủ tài khoản',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Gửi admin'),
+          ),
+        ],
+      ),
+    );
+    if (result == true) {
+      try {
+        await _groupDataSource.requestWithdrawal(
+          _group.groupId,
+          amount: double.parse(amount.text.replaceAll(RegExp(r'[^0-9.]'), '')),
+          bankName: bank.text.trim(),
+          accountNumber: account.text.trim(),
+          accountName: owner.text.trim(),
+        );
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Đã gửi yêu cầu, chờ admin chuyển khoản và phê duyệt.',
+              ),
+            ),
+          );
+      } catch (e) {
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(e.toString()),
+              backgroundColor: AppColors.danger,
+            ),
+          );
+      }
+    }
+    amount.dispose();
+    bank.dispose();
+    account.dispose();
+    owner.dispose();
+  }
+
   Future<void> _openEditGroupPage() async {
     final updated = await Navigator.push<FinanceGroupModel>(
       context,
       MaterialPageRoute(
-        builder: (_) => GroupEditPage(
-          group: _group,
-          groupDataSource: _groupDataSource,
-        ),
+        builder: (_) =>
+            GroupEditPage(group: _group, groupDataSource: _groupDataSource),
       ),
     );
     if (updated != null && mounted) {
@@ -1251,9 +1335,15 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(errMsg, style: const TextStyle(color: AppColors.muted)),
+                      Text(
+                        errMsg,
+                        style: const TextStyle(color: AppColors.muted),
+                      ),
                       const SizedBox(height: 12),
-                      ElevatedButton(onPressed: _reloadAll, child: const Text('Thử lại')),
+                      ElevatedButton(
+                        onPressed: _reloadAll,
+                        child: const Text('Thử lại'),
+                      ),
                     ],
                   ),
                 );
@@ -1264,13 +1354,15 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
               }
               final memberData = snapshot.data?[1] as GroupMemberListModel?;
               final members = memberData?.members ?? _group.members;
-              final history = (snapshot.data?[2] as List<GroupContributionModel>?) ?? [];
+              final history =
+                  (snapshot.data?[2] as List<GroupContributionModel>?) ?? [];
               final isOwner = _group.myRole == 'OWNER';
               final canInvite = isOwner || _group.myRole == 'MANAGER';
 
               final Map<int, double> contributedByUser = {};
               for (final tx in history) {
-                contributedByUser[tx.userId] = (contributedByUser[tx.userId] ?? 0) + tx.amount;
+                contributedByUser[tx.userId] =
+                    (contributedByUser[tx.userId] ?? 0) + tx.amount;
               }
 
               return Column(
@@ -1279,22 +1371,22 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                     title: 'Chi tiết quỹ',
                     trailing: (isOwner || (canInvite && memberData != null))
                         ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (isOwner)
-                          GroupSquareIconButton(
-                            icon: Icons.edit_outlined,
-                            onTap: _openEditGroupPage,
-                          ),
-                        if (isOwner && canInvite && memberData != null)
-                          const SizedBox(width: 8),
-                        if (canInvite && memberData != null)
-                          GroupSquareIconButton(
-                            icon: Icons.person_add_alt_1_rounded,
-                            onTap: () => _openInvitePage(memberData),
-                          ),
-                      ],
-                    )
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isOwner)
+                                GroupSquareIconButton(
+                                  icon: Icons.edit_outlined,
+                                  onTap: _openEditGroupPage,
+                                ),
+                              if (isOwner && canInvite && memberData != null)
+                                const SizedBox(width: 8),
+                              if (canInvite && memberData != null)
+                                GroupSquareIconButton(
+                                  icon: Icons.person_add_alt_1_rounded,
+                                  onTap: () => _openInvitePage(memberData),
+                                ),
+                            ],
+                          )
                         : null,
                   ),
                   Expanded(
@@ -1306,7 +1398,11 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
                             children: [
-                              _buildHeroBalanceCard(members, history, contributedByUser),
+                              _buildHeroBalanceCard(
+                                members,
+                                history,
+                                contributedByUser,
+                              ),
                               const SizedBox(height: 16),
                               _buildMembersCard(members, contributedByUser),
                               const SizedBox(height: 16),
@@ -1332,7 +1428,23 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                                 stops: const [0, 0.5, 1],
                               ),
                             ),
-                            child: _buildContributeButton(),
+                            child: isOwner
+                                ? Row(
+                                    children: [
+                                      Expanded(child: _buildContributeButton()),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          onPressed: _requestWithdrawal,
+                                          icon: const Icon(
+                                            Icons.account_balance_outlined,
+                                          ),
+                                          label: const Text('Rút quỹ'),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : _buildContributeButton(),
                           ),
                         ),
                       ],
@@ -1374,10 +1486,16 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
           foregroundColor: AppColors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(27)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(27),
+          ),
         ),
         onPressed: _openContributePage,
-        icon: const Icon(Icons.add_circle_rounded, size: 22, color: AppColors.white),
+        icon: const Icon(
+          Icons.add_circle_rounded,
+          size: 22,
+          color: AppColors.white,
+        ),
         label: const Text(
           'Thêm tiền vào quỹ',
           style: TextStyle(
@@ -1394,11 +1512,14 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   // Thẻ tổng quan quỹ
   // ---------------------------------------------------------------------------
   Widget _buildHeroBalanceCard(
-      List<GroupMemberModel> members,
-      List<GroupContributionModel> history,
-      Map<int, double> contributedByUser,
-      ) {
-    final totalContributed = contributedByUser.values.fold<double>(0, (a, b) => a + b);
+    List<GroupMemberModel> members,
+    List<GroupContributionModel> history,
+    Map<int, double> contributedByUser,
+  ) {
+    final totalContributed = contributedByUser.values.fold<double>(
+      0,
+      (a, b) => a + b,
+    );
     final info = GroupCategoryInfo.of(_group.groupName, _group.purpose);
     final cat = info.style;
     final role = _roleColors(_group.myRole);
@@ -1530,12 +1651,15 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                   children: List.generate(members.length, (i) {
                     final amount = contributedByUser[members[i].userId] ?? 0;
                     if (amount <= 0) return const SizedBox.shrink();
-                    final flex = ((amount / totalContributed) * 1000).round().clamp(1, 1000);
+                    final flex = ((amount / totalContributed) * 1000)
+                        .round()
+                        .clamp(1, 1000);
                     return Expanded(
                       flex: flex,
                       child: Container(
                         margin: const EdgeInsets.only(right: 2),
-                        color: GroupMemberAvatar.palette[i % GroupMemberAvatar.palette.length],
+                        color: GroupMemberAvatar
+                            .palette[i % GroupMemberAvatar.palette.length],
                       ),
                     );
                   }),
@@ -1644,9 +1768,9 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   // Thẻ đóng góp thành viên (dạng danh sách + tỷ lệ %)
   // ---------------------------------------------------------------------------
   Widget _buildMembersCard(
-      List<GroupMemberModel> members,
-      Map<int, double> contributedByUser,
-      ) {
+    List<GroupMemberModel> members,
+    Map<int, double> contributedByUser,
+  ) {
     final total = contributedByUser.values.fold<double>(0, (a, b) => a + b);
     const maxShown = 4;
     final shown = members.take(maxShown).toList();
@@ -1680,15 +1804,24 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
             ...List.generate(shown.length, (i) {
               final m = shown[i];
               final amount = contributedByUser[m.userId] ?? 0.0;
-              final share = total > 0 ? (amount / total).clamp(0.0, 1.0).toDouble() : 0.0;
-              final color = GroupMemberAvatar.palette[i % GroupMemberAvatar.palette.length];
+              final share = total > 0
+                  ? (amount / total).clamp(0.0, 1.0).toDouble()
+                  : 0.0;
+              final color = GroupMemberAvatar
+                  .palette[i % GroupMemberAvatar.palette.length];
               final pct = (share * 100).round();
 
               return Padding(
-                padding: EdgeInsets.only(bottom: i == shown.length - 1 ? 0 : 16),
+                padding: EdgeInsets.only(
+                  bottom: i == shown.length - 1 ? 0 : 16,
+                ),
                 child: Row(
                   children: [
-                    GroupMemberAvatar(fullName: m.fullName, size: 42, color: color),
+                    GroupMemberAvatar(
+                      fullName: m.fullName,
+                      size: 42,
+                      color: color,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -1732,7 +1865,9 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                                       child: Container(
                                         decoration: BoxDecoration(
                                           color: color,
-                                          borderRadius: BorderRadius.circular(99),
+                                          borderRadius: BorderRadius.circular(
+                                            99,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1794,9 +1929,9 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   // Thẻ hoạt động gần đây
   // ---------------------------------------------------------------------------
   Widget _buildRecentActivityCard(
-      List<GroupContributionModel> history,
-      List<GroupMemberModel> members,
-      ) {
+    List<GroupContributionModel> history,
+    List<GroupMemberModel> members,
+  ) {
     final shown = history.take(3).toList();
 
     return Container(
@@ -1842,7 +1977,8 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
             ...List.generate(shown.length, (i) {
               return Column(
                 children: [
-                  if (i > 0) const Divider(height: 22, color: Color(0xFFEEF2F6)),
+                  if (i > 0)
+                    const Divider(height: 22, color: Color(0xFFEEF2F6)),
                   _buildActivityRow(shown[i], members),
                 ],
               );
@@ -1853,17 +1989,20 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   }
 
   Widget _buildActivityRow(
-      GroupContributionModel item,
-      List<GroupMemberModel> members,
-      ) {
+    GroupContributionModel item,
+    List<GroupMemberModel> members,
+  ) {
     final timeStr = DateFormat('dd/MM · HH:mm').format(item.transactionTime);
     final desc = item.description?.trim() ?? '';
+    final isWithdrawal = item.transactionType == 'WITHDRAW';
     // Bỏ câu mặc định lặp lại cho gọn; chỉ hiện ghi chú thật của người đóng góp.
-    final hasCustomNote = desc.isNotEmpty && !desc.startsWith('Đóng góp vào quỹ');
+    final hasCustomNote =
+        desc.isNotEmpty && !desc.startsWith('Đóng góp vào quỹ');
     final subtitle = hasCustomNote ? '$timeStr · $desc' : timeStr;
     final memberIndex = members.indexWhere((m) => m.userId == item.userId);
-    final avatarColor = GroupMemberAvatar.palette[
-    (memberIndex < 0 ? 0 : memberIndex) % GroupMemberAvatar.palette.length];
+    final avatarColor =
+        GroupMemberAvatar.palette[(memberIndex < 0 ? 0 : memberIndex) %
+            GroupMemberAvatar.palette.length];
 
     return Row(
       children: [
@@ -1879,7 +2018,9 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                item.contributorName,
+                isWithdrawal
+                    ? 'Rút quỹ · ${item.contributorName}'
+                    : item.contributorName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -1903,8 +2044,8 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
           amount: item.amount,
           fontSize: 14.5,
           fontWeight: FontWeight.w800,
-          color: _successGreen,
-          prefix: '+',
+          color: isWithdrawal ? const Color(0xFFC94A4A) : _successGreen,
+          prefix: isWithdrawal ? '-' : '+',
         ),
       ],
     );
@@ -1947,7 +2088,12 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
           onTap: onLinkTap,
           borderRadius: BorderRadius.circular(14),
           child: Container(
-            padding: const EdgeInsets.only(left: 11, right: 5, top: 5, bottom: 5),
+            padding: const EdgeInsets.only(
+              left: 11,
+              right: 5,
+              top: 5,
+              bottom: 5,
+            ),
             decoration: BoxDecoration(
               color: const Color(0xFFEFF5FF),
               borderRadius: BorderRadius.circular(14),
@@ -1992,7 +2138,10 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   }
 
   Widget _buildGoalText(double targetAmount) {
-    final formattedNumber = CurrencyFormatter.formatVnd(targetAmount, withSymbol: false);
+    final formattedNumber = CurrencyFormatter.formatVnd(
+      targetAmount,
+      withSymbol: false,
+    );
     return RichText(
       text: TextSpan(
         style: const TextStyle(fontSize: 12.5, color: AppColors.muted),

@@ -211,6 +211,7 @@ class ApiClient {
       }
 
       authSession.clear();
+      await authSession.clearPersisted();
       _onUnauthorized?.call();
       throw ApiException(
         statusCode: 401,
@@ -305,6 +306,7 @@ class ApiClient {
         final decoded = _decodeBody(response);
         if (decoded is Map<String, dynamic>) {
           authSession.saveFromAuthResponse(decoded);
+          await authSession.persist();
           return true;
         }
       }

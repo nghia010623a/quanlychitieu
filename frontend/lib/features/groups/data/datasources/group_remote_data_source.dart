@@ -4,7 +4,7 @@ import '../models/group_models.dart';
 
 class GroupRemoteDataSource {
   GroupRemoteDataSource([ApiClient? apiClient])
-      : _client = apiClient ?? ApiClient(authSession: AuthSession.instance);
+    : _client = apiClient ?? ApiClient(authSession: AuthSession.instance);
 
   final ApiClient _client;
 
@@ -27,10 +27,7 @@ class GroupRemoteDataSource {
   }) async {
     final res = await _client.post(
       '/api/groups',
-      body: {
-        'groupName': name,
-        'purpose': purpose,
-      },
+      body: {'groupName': name, 'purpose': purpose},
     );
     return FinanceGroupModel.fromJson(res as Map<String, dynamic>);
   }
@@ -82,15 +79,12 @@ class GroupRemoteDataSource {
   }
 
   Future<GroupContributionModel> contributeToGroup(
-      int groupId, {
-        int? sourceWalletId,
-        required double amount,
-        String note = '',
-      }) async {
-    final body = <String, dynamic>{
-      'amount': amount,
-      'description': note,
-    };
+    int groupId, {
+    int? sourceWalletId,
+    required double amount,
+    String note = '',
+  }) async {
+    final body = <String, dynamic>{'amount': amount, 'description': note};
     if (sourceWalletId != null) {
       body['sourceWalletId'] = sourceWalletId;
     }
@@ -101,7 +95,50 @@ class GroupRemoteDataSource {
     return GroupContributionModel.fromJson(res as Map<String, dynamic>);
   }
 
-  Future<List<GroupContributionModel>> getContributionHistory(int groupId) async {
+  Future<Map<String, dynamic>> createPayosContribution(
+    int groupId, {
+    required double amount,
+    String note = '',
+  }) async {
+    final res = await _client.post(
+      '/api/groups/$groupId/payments/payos',
+      body: {'amount': amount, 'description': note},
+    );
+    return (res as Map).map((key, value) => MapEntry('$key', value));
+  }
+
+  Future<Map<String, dynamic>> getPayosPaymentStatus(
+    int groupId,
+    int paymentId,
+  ) async {
+    final res = await _client.get('/api/groups/$groupId/payments/$paymentId');
+    return (res as Map).map((key, value) => MapEntry('$key', value));
+  }
+
+  Future<Map<String, dynamic>> requestWithdrawal(
+    int groupId, {
+    required double amount,
+    required String bankName,
+    required String accountNumber,
+    required String accountName,
+    String note = '',
+  }) async {
+    final res = await _client.post(
+      '/api/groups/$groupId/withdrawals',
+      body: {
+        'amount': amount,
+        'bankName': bankName,
+        'accountNumber': accountNumber,
+        'accountName': accountName,
+        'note': note,
+      },
+    );
+    return (res as Map).map((key, value) => MapEntry('$key', value));
+  }
+
+  Future<List<GroupContributionModel>> getContributionHistory(
+    int groupId,
+  ) async {
     final res = await _client.get('/api/groups/$groupId/contributions');
     if (res is! List) return [];
     return res
@@ -112,16 +149,23 @@ class GroupRemoteDataSource {
   Future<List<PersonalWalletOptionModel>> getPersonalWallets() async {
     final res = await _client.get('/api/wallets');
     if (res is Map<String, dynamic>) {
-      final rawList = (res['wallets'] ?? res['personalWallets'] ?? res['items']) as List?;
+      final rawList =
+          (res['wallets'] ?? res['personalWallets'] ?? res['items']) as List?;
       if (rawList != null) {
         return rawList
-            .map((e) => PersonalWalletOptionModel.fromJson(e as Map<String, dynamic>))
+            .map(
+              (e) =>
+                  PersonalWalletOptionModel.fromJson(e as Map<String, dynamic>),
+            )
             .where((w) => w.walletId > 0)
             .toList();
       }
     } else if (res is List) {
       return res
-          .map((e) => PersonalWalletOptionModel.fromJson(e as Map<String, dynamic>))
+          .map(
+            (e) =>
+                PersonalWalletOptionModel.fromJson(e as Map<String, dynamic>),
+          )
           .where((w) => w.walletId > 0)
           .toList();
     }
@@ -135,10 +179,7 @@ class GroupRemoteDataSource {
   }) async {
     final res = await _client.put(
       '/api/groups/$groupId',
-      body: {
-        'groupName': groupName,
-        'purpose': purpose,
-      },
+      body: {'groupName': groupName, 'purpose': purpose},
     );
     return FinanceGroupModel.fromJson(res as Map<String, dynamic>);
   }
