@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -106,26 +107,42 @@ class _AiQuickInputBarState extends State<AiQuickInputBar> {
   }
 
   Future<void> _handleVoiceInput() async {
-    if (_isAnalyzing || _isListening) return;
+    if (_isAnalyzing) return;
+    if (_isListening) {
+      await PlatformAutomationBridge.stopListening();
+      return;
+    }
 
     setState(() {
       _isListening = true;
       _errorMessage = null;
-      _statusLabel = 'Đang nghe giọng nói tiếng Việt...';
+      _statusLabel = 'Đang nghe giọng nói tiếng Việt... (bấm lại để dừng)';
     });
 
     try {
       final transcript = widget.voiceInputOverride != null
           ? await widget.voiceInputOverride!()
-          : await PlatformAutomationBridge.listenVietnameseSpeech();
+          : await PlatformAutomationBridge.listenVietnameseSpeech(
+              onPartialResult: (partial) {
+                if (!mounted || partial.trim().isEmpty) return;
+                _controller.text = partial.trim();
+                _controller.selection = TextSelection.fromPosition(
+                  TextPosition(offset: _controller.text.length),
+                );
+              },
+            );
       if (!mounted) return;
       setState(() {
         _isListening = false;
         _statusLabel = null;
       });
 
-      if (transcript != null && transcript.trim().isNotEmpty) {
-        _controller.text = transcript.trim();
+      final finalText =
+          (transcript != null && transcript.trim().isNotEmpty)
+              ? transcript.trim()
+              : _controller.text.trim();
+      if (finalText.isNotEmpty) {
+        _controller.text = finalText;
         await _analyzeText();
       }
     } catch (e) {
@@ -138,6 +155,85 @@ class _AiQuickInputBarState extends State<AiQuickInputBar> {
     }
   }
 
+  Future<ReceiptImageSource?> _pickReceiptSource() {
+    return showModalBottomSheet<ReceiptImageSource>(
+      context: context,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Quét hóa đơn bằng AI',
+                style: AppTypography.section,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Chọn cách tải ảnh hóa đơn để AI tự động trích xuất giao dịch.',
+                style: AppTypography.caption,
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySurface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.camera_alt_rounded,
+                    color: AppColors.navy,
+                  ),
+                ),
+                title: const Text(
+                  'Chụp ảnh hóa đơn',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                  ),
+                ),
+                subtitle: const Text('Mở camera chụp trực tiếp hóa đơn'),
+                onTap: () =>
+                    Navigator.pop(sheetContext, ReceiptImageSource.camera),
+              ),
+              ListTile(
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySurface,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.photo_library_rounded,
+                    color: AppColors.navy,
+                  ),
+                ),
+                title: const Text(
+                  'Chọn ảnh từ thư viện',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.navy,
+                  ),
+                ),
+                subtitle: const Text('Tải ảnh hóa đơn có sẵn trên máy'),
+                onTap: () =>
+                    Navigator.pop(sheetContext, ReceiptImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _handlePickReceipt() async {
     if (_isAnalyzing || _isListening) return;
 
@@ -146,20 +242,32 @@ class _AiQuickInputBarState extends State<AiQuickInputBar> {
     });
 
     try {
-      final picked = widget.receiptPickerOverride != null
-          ? await widget.receiptPickerOverride!()
-          : await PlatformAutomationBridge.pickReceiptImage();
+      final PickedReceiptImage? picked;
+      if (widget.receiptPickerOverride != null) {
+        picked = await widget.receiptPickerOverride!();
+      } else if (kIsWeb) {
+        picked = await PlatformAutomationBridge.pickReceiptImage(
+          source: ReceiptImageSource.camera,
+        );
+      } else {
+        final source = await _pickReceiptSource();
+        if (source == null || !mounted) return;
+        picked = await PlatformAutomationBridge.pickReceiptImage(
+          source: source,
+        );
+      }
       if (picked == null || !mounted) return;
+      final selectedImage = picked;
 
       setState(() {
         _isAnalyzing = true;
-        _statusLabel = 'AI đang đọc hóa đơn "${picked.fileName}"...';
+        _statusLabel = 'AI đang đọc hóa đơn "${selectedImage.fileName}"...';
       });
 
       final ocrResult = await widget.aiDataSource.parseReceiptBase64(
-        imageBase64: base64Encode(picked.bytes),
-        mimeType: picked.mimeType,
-        fileName: picked.fileName,
+        imageBase64: base64Encode(selectedImage.bytes),
+        mimeType: selectedImage.mimeType,
+        fileName: selectedImage.fileName,
       );
 
       if (!mounted) return;

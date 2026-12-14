@@ -8,6 +8,9 @@ import 'web_automation_types.dart';
 /// Web implementation using browser native Web Speech API (`vi-VN`)
 /// and `<input type="file" accept="image/*" capture="environment">`.
 class PlatformAutomationBridge {
+  static JSObject? _activeRecognition;
+  static Completer<String?>? _activeCompleter;
+
   static JSFunction? _speechCtor() {
     final w = globalContext;
     final primary = w['SpeechRecognition'];
@@ -26,6 +29,7 @@ class PlatformAutomationBridge {
 
   static Future<String?> listenVietnameseSpeech({
     Duration timeout = const Duration(seconds: 12),
+    void Function(String partial)? onPartialResult,
   }) async {
     final ctor = _speechCtor();
     if (ctor == null) {
@@ -41,10 +45,16 @@ class PlatformAutomationBridge {
     recognition['maxAlternatives'] = 1.toJS;
 
     final completer = Completer<String?>();
+    _activeRecognition = recognition;
+    _activeCompleter = completer;
     Timer? timer;
 
     void finish(String? text, [Object? error]) {
       timer?.cancel();
+      if (identical(_activeRecognition, recognition)) {
+        _activeRecognition = null;
+        _activeCompleter = null;
+      }
       if (completer.isCompleted) return;
       if (error != null) {
         completer.completeError(error);
@@ -59,7 +69,11 @@ class PlatformAutomationBridge {
         final firstResult = results?.getProperty<JSObject?>(0.toJS);
         final firstAlt = firstResult?.getProperty<JSObject?>(0.toJS);
         final transcript = firstAlt?['transcript'] as JSString?;
-        finish(transcript?.toDart.trim());
+        final text = transcript?.toDart.trim();
+        if (text != null && text.isNotEmpty) {
+          onPartialResult?.call(text);
+        }
+        finish(text);
       } catch (_) {
         finish(null);
       }
@@ -109,14 +123,30 @@ class PlatformAutomationBridge {
     return completer.future;
   }
 
-  static Future<PickedReceiptImage?> pickReceiptImage() async {
+  static Future<void> stopListening() async {
+    try {
+      _activeRecognition?.callMethod('stop'.toJS);
+    } catch (_) {}
+    final completer = _activeCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(null);
+    }
+    _activeRecognition = null;
+    _activeCompleter = null;
+  }
+
+  static Future<PickedReceiptImage?> pickReceiptImage({
+    ReceiptImageSource source = ReceiptImageSource.gallery,
+  }) async {
     final document = globalContext['document'] as JSObject?;
     if (document == null) return null;
 
     final input = document.callMethod<JSObject>('createElement'.toJS, 'input'.toJS);
     input['type'] = 'file'.toJS;
     input['accept'] = 'image/jpeg,image/png,image/webp,image/*'.toJS;
-    input.callMethod('setAttribute'.toJS, 'capture'.toJS, 'environment'.toJS);
+    if (source == ReceiptImageSource.camera) {
+      input.callMethod('setAttribute'.toJS, 'capture'.toJS, 'environment'.toJS);
+    }
 
     final completer = Completer<PickedReceiptImage?>();
 

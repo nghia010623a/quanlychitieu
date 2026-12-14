@@ -12,11 +12,9 @@ public class KeepAlive {
 
     private final RestTemplate restTemplate = new RestTemplate();
 
-    // Render tự động cung cấp biến môi trường RENDER_EXTERNAL_URL
     @Value("${RENDER_EXTERNAL_URL:}")
     private String appUrl;
 
-    // Chạy mỗi 10 phút (600.000 ms)
     @Scheduled(fixedRate = 600000)
     public void keepAlive() {
         if (appUrl != null && !appUrl.isEmpty()) {

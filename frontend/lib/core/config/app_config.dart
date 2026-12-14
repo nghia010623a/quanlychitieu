@@ -3,10 +3,12 @@ import 'package:flutter/foundation.dart'
 
 /// Centralized API configuration for Keepoo across Web, emulators, and devices.
 abstract final class AppConfig {
+  static const String _defaultRenderUrl = 'https://quanlychitieu-104p.onrender.com';
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static String? _runtimeBaseUrl;
 
-  static const Duration requestTimeout = Duration(seconds: 15);
+  // Tăng lên 60s để tránh lỗi Timeout khi Render gói Free khởi động lại (Cold Start)
+  static const Duration requestTimeout = Duration(seconds: 60);
 
   /// Allows overriding the backend base URL at runtime (e.g. physical device tests).
   static void setBaseUrlOverride(String? baseUrl) {
@@ -27,22 +29,8 @@ abstract final class AppConfig {
       return _stripTrailingSlash(_envBaseUrl);
     }
 
-    if (kIsWeb) {
-      final uri = Uri.base;
-      if ((uri.scheme == 'http' || uri.scheme == 'https') &&
-          uri.host.isNotEmpty) {
-        return '${uri.scheme}://${uri.host}:8080';
-      }
-      return 'http://localhost:8080';
-    }
-
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      // Android emulator maps 10.0.2.2 to host machine localhost.
-      // For physical Android devices, pass --dart-define=API_BASE_URL=http://<LAN_IP>:8080.
-      return 'http://10.0.2.2:8080';
-    }
-
-    return 'http://localhost:8080';
+    // Mặc định trỏ thẳng về server Render cho tất cả thiết bị (iOS thật, Android, Web)
+    return _defaultRenderUrl;
   }
 
   static String get apiBaseUrl => '$baseUrl/api';

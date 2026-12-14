@@ -445,55 +445,55 @@ class _loginWidgetState extends State<loginWidget> {
 
                   const SizedBox(height: 30),
 
-                  // Nút Đăng nhập với Google
-                  Container(
-                    width: double.infinity,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.white, width: 1.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.borderStrong.withValues(alpha: 0.55),
-                          blurRadius: 12,
-                          offset: const Offset(0, 5),
-                        ),
-                      ],
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Đăng nhập Google chưa được cấu hình cho ứng dụng này.',
-                            ),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Image.asset(
-                              'assets/images/Google Logo.png',
-                              width: 24,
-                              height: 24,
-                            ),
-                            const SizedBox(width: 14),
-                            const Text(
-                              'Đăng nhập với google',
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.navy,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  // // Nút Đăng nhập với Google
+                  // Container(
+                  //   width: double.infinity,
+                  //   height: 52,
+                  //   decoration: BoxDecoration(
+                  //     color: AppColors.primarySoft,
+                  //     borderRadius: BorderRadius.circular(16),
+                  //     border: Border.all(color: AppColors.white, width: 1.5),
+                  //     boxShadow: [
+                  //       BoxShadow(
+                  //         color: AppColors.borderStrong.withValues(alpha: 0.55),
+                  //         blurRadius: 12,
+                  //         offset: const Offset(0, 5),
+                  //       ),
+                  //     ],
+                  //   ),
+                  //   child: Material(
+                  //     color: Colors.transparent,
+                  //     child: InkWell(
+                  //       borderRadius: BorderRadius.circular(16),
+                  //       onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                  //         const SnackBar(
+                  //           content: Text(
+                  //             'Đăng nhập Google chưa được cấu hình cho ứng dụng này.',
+                  //           ),
+                  //         ),
+                  //       ),
+                  //       child: Row(
+                  //         mainAxisAlignment: MainAxisAlignment.center,
+                  //         children: [
+                  //           Image.asset(
+                  //             'assets/images/Google Logo.png',
+                  //             width: 24,
+                  //             height: 24,
+                  //           ),
+                  //           const SizedBox(width: 14),
+                  //           const Text(
+                  //             'Đăng nhập với google',
+                  //             style: TextStyle(
+                  //               fontSize: 15.5,
+                  //               fontWeight: FontWeight.w700,
+                  //               color: AppColors.navy,
+                  //             ),
+                  //           ),
+                  //         ],
+                  //       ),
+                  //     ),
+                  //   ),
+                  // ),
 
                   const SizedBox(height: 38),
 

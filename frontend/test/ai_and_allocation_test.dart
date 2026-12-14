@@ -438,5 +438,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Đã phân bổ'), findsWidgets);
     });
+
+    testWidgets('Mobile AiQuickInputBar shows Camera/Gallery source sheet', (
+      tester,
+    ) async {
+      final deps = AppDependencies.mock();
+
+      expect(PlatformAutomationBridge.isImagePickerSupported, isTrue);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: AiQuickInputBar(
+              aiDataSource: deps.aiTransactionDataSource,
+              walletRepository: deps.walletRepository,
+              categoryRepository: deps.categoryRepository,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('ai_receipt_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Quét hóa đơn bằng AI'), findsOneWidget);
+      expect(find.text('Chụp ảnh hóa đơn'), findsOneWidget);
+      expect(find.text('Chọn ảnh từ thư viện'), findsOneWidget);
+    });
   });
 }
