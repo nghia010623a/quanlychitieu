@@ -159,7 +159,7 @@ class _GroupContributePageState extends State<GroupContributePage> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Sau khi chuyển khoản, màn hình sẽ tự cập nhật khi PayOS xác nhận.',
+                  'Sau khi chuyển khoản, màn hình sẽ tự cập nhật khi hệ thống xác nhận.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted),
                 ),
@@ -181,7 +181,7 @@ class _GroupContributePageState extends State<GroupContributePage> {
     _paymentTimer?.cancel();
     if (completed && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('PayOS đã xác nhận đóng góp thành công!')),
+        const SnackBar(content: Text('Xác nhận đóng góp thành công!')),
       );
       Navigator.pop(context, _enteredAmount);
     }
@@ -563,7 +563,7 @@ class _GroupContributePageState extends State<GroupContributePage> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          'Quét mã QR PayOS',
+                                          'Quét mã QR',
                                           style: const TextStyle(
                                             fontSize: 14.5,
                                             fontWeight: FontWeight.w800,
